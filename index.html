@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070d18">
+  <meta name="description" content="TensoFx — your AI trading analyst for TemplerFX MT5.">
+  <title>TensoFx — Trading Intelligence</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="TensoFx home">
+        <span class="brand-mark">TX</span>
+        <span><strong>Trading Intelligence</strong><small>TENSOFX V3</small></span>
+      </a>
+      <div class="connection-pill" id="connectionPill"><i></i><span>MT5 OFFLINE</span></div>
+    </header>
+
+    <main id="mainContent">
+      <section class="view active" id="view-home" aria-labelledby="homeTitle">
+        <div class="eyebrow">YOUR TRADING COMMAND CENTRE</div>
+        <h1 id="homeTitle">Welcome, Tenson</h1>
+        <p class="muted">Clear analysis. Disciplined decisions. No invented market data.</p>
+        <div class="status-banner">
+          <div class="status-icon">↔</div><div class="grow"><strong>Waiting for MT5 bridge</strong><p>Connect your TemplerFX MT5 terminal to unlock verified prices and analysis.</p></div><span class="status-tag">OFFLINE</span>
+        </div>
+        <div class="metric-grid">
+          <article class="metric-card"><span>Market sentiment</span><strong class="gold-text">—</strong><small>Needs live MT5 data</small></article>
+          <article class="metric-card"><span>Top movers</span><strong>—</strong><small>Waiting for price feed</small></article>
+        </div>
+        <section class="panel">
+          <div class="panel-heading"><div><span class="eyebrow">LIVE SCANNER</span><h2>Best opportunities</h2></div><span class="tag">NO LIVE FEED</span></div>
+          <div class="empty-state"><div class="empty-symbol">⌁</div><strong>No verified setups yet</strong><p>Opportunities appear only when fresh broker prices and candle data are available. Conflicting evidence means WAIT.</p></div>
+          <ul class="rule-list"><li>Signals require fresh MT5 prices — never sample data.</li><li>WAIT / NO TRADE when evidence conflicts.</li><li>Scalping and day-trading setups only; maximum 48-hour validity.</li></ul>
+          <button class="btn btn-primary" data-go="profile">Check MT5 connection</button>
+        </section>
+        <div class="quick-grid"><button class="quick-link" data-go="markets"><span>▥</span>Open markets</button><button class="quick-link" data-go="analyst"><span>✳</span>Ask the analyst</button></div>
+      </section>
+
+      <section class="view" id="view-markets" aria-labelledby="marketsTitle">
+        <div class="eyebrow">PRICE ACTION WORKSPACE</div><h1 id="marketsTitle">Markets</h1><p class="muted">Broker prices and spreads will appear after MT5 is connected.</p>
+        <div class="search-wrap"><span>⌕</span><input id="pairSearch" type="search" placeholder="Search instruments (e.g. EURUSD)" aria-label="Search instruments"></div>
+        <div class="filter-row"><button class="chip selected" data-market-filter="all">All</button><button class="chip" data-market-filter="forex">Forex</button><button class="chip" data-market-filter="metals">Metals</button><button class="chip" data-market-filter="favourites">Favourites ★</button></div>
+        <div class="panel flush-panel"><div class="list-heading"><span>INSTRUMENT</span><span>BID / ASK</span><span>CHANGE</span></div><div id="marketList"></div></div>
+        <section class="panel"><div class="panel-heading"><div><span class="eyebrow">CHART WORKSPACE</span><h2 id="chartPair">EURUSD · Chart</h2></div><span class="tag">AWAITING DATA</span></div>
+          <div class="chart-toolbar"><div class="timeframes"><button class="chip selected">15m</button><button class="chip">1H</button><button class="chip">4H</button><button class="chip">1D</button></div><button class="icon-btn" title="Favourite instrument" id="chartFav">☆</button></div>
+          <div class="chart-placeholder"><div class="chart-grid-lines"></div><div class="chart-message"><span>▥</span><strong>Chart data unavailable</strong><small>Connect MT5 to load real broker candles.</small></div></div>
+          <p class="micro-note">Planned overlays: EMA 20 / 50 / 200 · BOS · CHoCH · CRT · support &amp; resistance.</p>
+          <button class="btn btn-secondary full" data-go="profile">Connection status</button>
+        </section>
+      </section>
+
+      <section class="view" id="view-analyst" aria-labelledby="analystTitle">
+        <div class="eyebrow">AI-ASSISTED MARKET RESEARCH</div><h1 id="analystTitle">AI Analyst</h1><p class="muted">Ask questions, examine structure and separate verified data from interpretation.</p>
+        <section class="panel analyst-card"><div class="analyst-avatar">✳</div><span class="tag">DATA CONNECTION REQUIRED</span><h2>Conversational trading analyst</h2><p>I'll use MT5 candles for technical analysis when the bridge is connected. Until then, I won't invent prices, trends or trade setups.</p><div class="feature-points"><span>✓ Verified data separated from opinion</span><span>✓ Technical, fundamental or combined analysis</span><span>✓ Market structure, CRT and moving-average context</span></div></section>
+        <div class="mode-row"><button class="chip selected" data-mode="combined">Combined</button><button class="chip" data-mode="technical">Technical</button><button class="chip" data-mode="fundamental">Fundamental</button></div>
+        <div class="prompt-list"><button class="prompt" data-prompt="What does GBP/USD look like?">What does GBP/USD look like? <span>↗</span></button><button class="prompt" data-prompt="Explain the latest market structure on EUR/USD.">Explain the latest market structure on EUR/USD. <span>↗</span></button><button class="prompt" data-prompt="What high-impact news could affect USD?">What high-impact news could affect USD? <span>↗</span></button></div>
+        <form id="analystForm" class="chat-input"><input id="analystQuestion" placeholder="Ask about a currency pair…" autocomplete="off"><button class="send-btn" aria-label="Send question">↑</button></form>
+        <div id="analystResponse" class="response-note" aria-live="polite">MT5 is offline. Connect the bridge before requesting live market analysis. General educational questions can still be discussed.</div>
+      </section>
+
+      <section class="view" id="view-signals" aria-labelledby="signalsTitle">
+        <div class="eyebrow">RULE-BASED TRADE IDEAS</div><h1 id="signalsTitle">Signals</h1><p class="muted">Every setup must be traceable to fresh broker data.</p>
+        <div class="panel"><div class="signal-empty"><div class="empty-symbol">⌁</div><h2>No signals yet</h2><p>Signal generation is paused because no verified MT5 feed is connected.</p></div><div class="feature-points"><span>• Entry zone, stop-loss and take-profit levels</span><span>• Risk-to-reward and timeframe</span><span>• Setup rationale and expiry</span><span>• Persistent signal history when feed stops</span></div><div class="notice">Signals will never be generated from stale prices or fabricated confidence scores.</div><button class="btn btn-secondary full" data-go="profile">Connect MT5</button></div>
+      </section>
+
+      <section class="view" id="view-paper" aria-labelledby="paperTitle">
+        <div class="eyebrow">RISK-FREE PRACTICE</div><h1 id="paperTitle">Paper Trading</h1><p class="muted">A virtual account for testing decisions — no real orders.</p>
+        <div class="paper-balance"><span>VIRTUAL ACCOUNT BALANCE</span><strong id="paperBalance">$10,000.00</strong><small>Illustrative starting balance · simulation not active</small></div>
+        <div class="metric-grid three"><article class="metric-card"><span>Equity</span><strong>—</strong><small>Feed required</small></article><article class="metric-card"><span>Margin</span><strong>—</strong><small>Feed required</small></article><article class="metric-card"><span>Floating P/L</span><strong>—</strong><small>Feed required</small></article></div>
+        <section class="panel"><h2>Simulation controls</h2><p class="muted">Paper trades use live MT5 prices, broker spread, slippage and commission assumptions. Simulation pauses automatically when the feed stops.</p><ul class="rule-list"><li>Automatic stop-loss and take-profit handling.</li><li>Maximum holding period: 48 hours.</li><li>Trade journal and performance history.</li><li>No live account access or order placement.</li></ul><div class="notice">Paper trading is locked until a fresh MT5 feed is verified.</div><button class="btn btn-primary full" data-go="profile">Connect data feed</button></section>
+      </section>
+
+      <section class="view" id="view-profile" aria-labelledby="profileTitle">
+        <div class="eyebrow">ACCOUNT &amp; CONFIGURATION</div><h1 id="profileTitle">Profile</h1>
+        <section class="panel profile-head"><div class="profile-avatar">T</div><div><strong>Tenson Nthambo</strong><small>TensoFx V3 workspace</small></div><span class="tag">LOCAL PROFILE</span></section>
+        <section class="panel"><div class="panel-heading"><div><span class="eyebrow">BROKER BRIDGE</span><h2>MT5 connection</h2></div><span class="tag danger">NOT CONNECTED</span></div><div class="broker-row"><div class="broker-logo">MT5</div><div class="grow"><strong>TemplerFX MT5</strong><small>Read-only market data connection</small></div><span class="tag">OFFLINE</span></div><div class="diagnostics"><div><span>Status</span><strong>Not connected</strong></div><div><span>Broker server</span><strong>Unknown</strong></div><div><span>Data feed</span><strong>No data received</strong></div><div><span>Last update</span><strong>Never</strong></div><div><span>Instruments</span><strong>0</strong></div></div>
+          <h3 class="subheading">Connection steps</h3><ol class="steps"><li>Run the TensoFx MT5 bridge on a supported computer or server.</li><li>Allow read-only access to market prices and candle history.</li><li>Enter the bridge endpoint in the future connection settings.</li><li>Verify the connection timestamp and feed freshness before analysis.</li></ol><div class="notice">This preview does not connect to MT5 yet. Never enter your MT5 password into this website.</div>
+        </section>
+        <section class="panel"><div class="panel-heading"><div><span class="eyebrow">PERSONAL SETTINGS</span><h2>Preferences</h2></div></div>
+          <label class="field-label" for="tradingStyle">Trading style</label><select id="tradingStyle"><option>Scalping (5m–15m)</option><option>Day trading (1h–4h)</option></select>
+          <div class="form-grid"><div><label class="field-label" for="riskPercent">Risk per trade (%)</label><input id="riskPercent" type="number" min="0.1" max="5" step="0.1" value="1"></div><div><label class="field-label" for="dailyLimit">Daily loss limit (%)</label><input id="dailyLimit" type="number" min="0.5" max="10" step="0.5" value="3"></div></div>
+          <label class="field-label" for="accountCurrency">Account currency</label><select id="accountCurrency"><option>USD</option><option>EUR</option><option>GBP</option></select>
+          <label class="field-label">Watchlist</label><div class="watchlist-picks" id="watchlistPicks"></div>
+          <h3 class="subheading">Notifications</h3><div class="toggle-list"><label>New BUY / SELL signals<input type="checkbox" checked></label><label>Stop-loss / take-profit events<input type="checkbox" checked></label><label>High-impact economic events<input type="checkbox" checked></label><label>MT5 connection problems<input type="checkbox" checked></label></div>
+          <button class="btn btn-primary full" id="savePreferences">Save preferences</button><p id="saveMessage" class="save-message" aria-live="polite"></p>
+        </section>
+        <section class="panel"><h2>Security &amp; data</h2><p class="muted">This foundation runs locally in your browser. Account authentication and secure bridge pairing will be added in a later integration stage.</p><span class="micro-note">No broker credentials are stored by this preview.</span></section>
+      </section>
+
+      <section class="view" id="view-welcome" aria-labelledby="welcomeTitle">
+        <div class="welcome-mark">TX</div><div class="eyebrow">TENSOFX V3 · TRADING INTELLIGENCE</div><h1 id="welcomeTitle">Your AI trading analyst, wired to <span class="gold-text">TemplerFX MT5</span></h1><p class="muted">Technical and fundamental analysis, transparent signals and realistic paper trading — built around verified broker data.</p><button class="btn btn-primary full" data-go="home">Open dashboard</button>
+        <div class="panel"><h2>Live TemplerFX data</h2><p>Broker prices and spreads from your MT5 terminal. No sample prices or simulated market feeds.</p></div><div class="decision-strip"><span>BUY</span><span>SELL</span><span>WAIT</span></div><p class="micro-note center">Analytical assistance only. Trading forex and gold involves substantial risk.</p>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-view="home"><span>⌂</span><small>Home</small></button><button class="nav-item" data-view="markets"><span>▥</span><small>Markets</small></button><button class="nav-item" data-view="analyst"><span>✳</span><small>Analyst</small></button><button class="nav-item" data-view="signals"><span>⌁</span><small>Signals</small></button><button class="nav-item" data-view="paper"><span>▣</span><small>Paper</small></button><button class="nav-item" data-view="profile"><span>◉</span><small>Profile</small></button>
+    </nav>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

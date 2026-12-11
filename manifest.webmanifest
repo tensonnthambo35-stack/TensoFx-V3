@@ -1,0 +1,11 @@
+{
+  "name": "TensoFx Trading Intelligence",
+  "short_name": "TensoFx",
+  "description": "AI-assisted Forex trading analysis for TemplerFX MT5.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070d18",
+  "theme_color": "#070d18",
+  "icons": [{"src":"assets/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
