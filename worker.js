@@ -23,7 +23,6 @@ export default {
 
     if (url.pathname.startsWith("/api/")) {
 
-      // Better Auth endpoints
       if (url.pathname.startsWith("/api/auth/")) {
         const auth = createAuth(env);
         return auth.handler(request);
@@ -45,20 +44,30 @@ export default {
         const latest = await env.MARKET_DATA.get("latest");
 
         if (!latest) {
-          return json({ status: "waiting", message: "No MT5 data received yet" });
+          return json({
+            status: "waiting",
+            message: "No MT5 data received yet"
+          });
         }
 
-        return json({ status: "received", data: JSON.parse(latest) });
+        return json({
+          status: "received",
+          data: JSON.parse(latest)
+        });
       }
 
       if (request.method === "POST") {
-        const auth = request.headers.get("Authorization") || "";
+        const authHeader = request.headers.get("Authorization") || "";
 
-        if (!env.TENSOFX_API_KEY || auth !== `Bearer ${env.TENSOFX_API_KEY}`) {
+        if (
+          !env.TENSOFX_API_KEY ||
+          authHeader !== `Bearer ${env.TENSOFX_API_KEY}`
+        ) {
           return json({ error: "Unauthorized" }, 401);
         }
 
         let body;
+
         try {
           body = await request.json();
         } catch {
@@ -93,10 +102,47 @@ export default {
           { expirationTtl: 180 }
         );
 
-        return json({ status: "saved", instruments: body.prices.length });
+        return json({
+          status: "saved",
+          instruments: body.prices.length
+        });
       }
 
       return json({ error: "Method not allowed" }, 405);
+    }
+
+    // Protect the dashboard before serving its HTML.
+    if (
+      request.method === "GET" &&
+      (url.pathname === "/" || url.pathname === "/index.html")
+    ) {
+      try {
+        const auth = createAuth(env);
+
+        const session = await auth.api.getSession({
+          headers: request.headers
+        });
+
+        if (!session?.user) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: new URL("/login", request.url).toString(),
+              "Cache-Control": "no-store"
+            }
+          });
+        }
+      } catch (error) {
+        console.error("Dashboard session check failed:", error);
+
+        return new Response(
+          "Authentication service temporarily unavailable. Please try again.",
+          {
+            status: 503,
+            headers: { "Cache-Control": "no-store" }
+          }
+        );
+      }
     }
 
     return env.ASSETS.fetch(request);
