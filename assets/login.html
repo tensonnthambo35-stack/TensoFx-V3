@@ -1,0 +1,491 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070d18">
+  <meta name="description" content="Sign in or create your TensoFX trading intelligence account.">
+  <title>TensoFX | Account Access</title>
+
+  <link rel="stylesheet" href="/styles.css">
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+    }
+
+    .auth-container {
+      width: 100%;
+      max-width: 430px;
+    }
+
+    .auth-brand {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .auth-logo {
+      width: 62px;
+      height: 62px;
+      margin: 0 auto 14px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #f5d77f, #bd8729);
+      color: #1b1a12;
+      font-size: 23px;
+      font-weight: 900;
+      box-shadow: 0 0 25px #dcae4530;
+    }
+
+    .auth-brand h1 {
+      font-size: 25px;
+      margin: 0 0 7px;
+    }
+
+    .auth-brand p {
+      color: var(--muted);
+      font-size: 11px;
+      margin: 0;
+    }
+
+    .auth-card {
+      background: linear-gradient(145deg, #101d30, #0b1524);
+      border: 1px solid var(--line);
+      border-radius: 19px;
+      padding: 23px;
+      box-shadow: 0 15px 40px #00000030;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      padding: 5px;
+      background: #081321;
+      border-radius: 11px;
+      margin-bottom: 23px;
+    }
+
+    .auth-tab {
+      padding: 11px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .auth-tab.active {
+      background: #2a2418;
+      color: var(--gold2);
+      border: 1px solid #594526;
+    }
+
+    .auth-heading {
+      margin-bottom: 19px;
+    }
+
+    .auth-heading h2 {
+      font-size: 20px;
+      margin: 0 0 6px;
+    }
+
+    .auth-heading p {
+      font-size: 11px;
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.6;
+    }
+
+    .auth-field {
+      margin-bottom: 15px;
+    }
+
+    .auth-field label {
+      display: block;
+      color: #bac6d7;
+      font-size: 10px;
+      margin-bottom: 7px;
+    }
+
+    .auth-field input {
+      width: 100%;
+      padding: 13px;
+      font-size: 12px;
+    }
+
+    .auth-submit {
+      width: 100%;
+      margin-top: 7px;
+      padding: 14px;
+      font-size: 12px;
+    }
+
+    .auth-message {
+      display: none;
+      padding: 11px;
+      border-radius: 9px;
+      font-size: 10px;
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+
+    .auth-message.error {
+      display: block;
+      background: #2b171c;
+      border: 1px solid #693b43;
+      color: #f0aaaa;
+    }
+
+    .auth-message.success {
+      display: block;
+      background: #14271f;
+      border: 1px solid #315c48;
+      color: #8ce0b5;
+    }
+
+    .auth-footer {
+      text-align: center;
+      color: #77869c;
+      font-size: 9px;
+      line-height: 1.7;
+      margin-top: 20px;
+    }
+
+    .auth-security {
+      text-align: center;
+      color: #718198;
+      font-size: 9px;
+      margin-top: 17px;
+    }
+
+    .auth-security span {
+      color: var(--gold);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="auth-container">
+
+    <header class="auth-brand">
+      <div class="auth-logo">TX</div>
+      <h1>TENSO<span class="gold-text">FX</span></h1>
+      <p>YOUR AI-POWERED TRADING ANALYST</p>
+    </header>
+
+    <section class="auth-card">
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="loginTab">
+          Sign In
+        </button>
+
+        <button type="button" class="auth-tab" id="registerTab">
+          Create Account
+        </button>
+      </div>
+
+      <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
+
+      <!-- SIGN IN -->
+      <form id="loginForm">
+
+        <div class="auth-heading">
+          <h2>Welcome back</h2>
+          <p>Sign in to access your trading workspace.</p>
+        </div>
+
+        <div class="auth-field">
+          <label for="loginEmail">Email address</label>
+          <input
+            type="email"
+            id="loginEmail"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+        <div class="auth-field">
+          <label for="loginPassword">Password</label>
+          <input
+            type="password"
+            id="loginPassword"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            minlength="8"
+            required
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary auth-submit" id="loginButton">
+          Sign In
+        </button>
+
+      </form>
+
+      <!-- REGISTRATION -->
+      <form id="registerForm" hidden>
+
+        <div class="auth-heading">
+          <h2>Create your account</h2>
+          <p>Join TensoFX and build a more disciplined trading process.</p>
+        </div>
+
+        <div class="auth-field">
+          <label for="registerName">Full name</label>
+          <input
+            type="text"
+            id="registerName"
+            placeholder="Your full name"
+            autocomplete="name"
+            maxlength="100"
+            required
+          >
+        </div>
+
+        <div class="auth-field">
+          <label for="registerEmail">Email address</label>
+          <input
+            type="email"
+            id="registerEmail"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+        <div class="auth-field">
+          <label for="registerPassword">Create password</label>
+          <input
+            type="password"
+            id="registerPassword"
+            placeholder="At least 8 characters"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="128"
+            required
+          >
+        </div>
+
+        <div class="auth-field">
+          <label for="confirmPassword">Confirm password</label>
+          <input
+            type="password"
+            id="confirmPassword"
+            placeholder="Enter password again"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="128"
+            required
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary auth-submit" id="registerButton">
+          Create Account
+        </button>
+
+      </form>
+
+      <div class="auth-footer">
+        By creating an account, you agree to use TensoFX responsibly.
+        Forex trading involves substantial financial risk.
+      </div>
+
+    </section>
+
+    <div class="auth-security">
+      <span>●</span> Secure account authentication
+    </div>
+
+  </main>
+
+  <script>
+    const loginTab = document.getElementById("loginTab");
+    const registerTab = document.getElementById("registerTab");
+
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
+
+    const messageBox = document.getElementById("authMessage");
+
+    function showMessage(message, type) {
+      messageBox.textContent = message;
+      messageBox.className = "auth-message " + type;
+    }
+
+    function clearMessage() {
+      messageBox.textContent = "";
+      messageBox.className = "auth-message";
+    }
+
+    function showLogin() {
+      loginForm.hidden = false;
+      registerForm.hidden = true;
+
+      loginTab.classList.add("active");
+      registerTab.classList.remove("active");
+
+      clearMessage();
+    }
+
+    function showRegister() {
+      loginForm.hidden = true;
+      registerForm.hidden = false;
+
+      registerTab.classList.add("active");
+      loginTab.classList.remove("active");
+
+      clearMessage();
+    }
+
+    loginTab.addEventListener("click", showLogin);
+    registerTab.addEventListener("click", showRegister);
+
+    async function sendAuthRequest(endpoint, payload) {
+      const response = await fetch("/api/auth/" + endpoint, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store"
+      });
+
+      let result;
+
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error("The server returned an unexpected response.");
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          result.message ||
+          result.error?.message ||
+          result.error ||
+          "Authentication failed. Please try again."
+        );
+      }
+
+      return result;
+    }
+
+    // Check whether a session already exists.
+    async function checkExistingSession() {
+      try {
+        const response = await fetch("/api/auth/get-session", {
+          credentials: "same-origin",
+          cache: "no-store"
+        });
+
+        if (!response.ok) return;
+
+        const session = await response.json();
+
+        if (session && session.user) {
+          window.location.replace("/");
+        }
+      } catch (error) {
+        console.error("Session check failed:", error);
+      }
+    }
+
+    // SIGN IN
+    loginForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+      clearMessage();
+
+      const button = document.getElementById("loginButton");
+
+      button.disabled = true;
+      button.textContent = "Signing in...";
+
+      try {
+        await sendAuthRequest("sign-in/email", {
+          email: document.getElementById("loginEmail").value.trim(),
+          password: document.getElementById("loginPassword").value,
+          rememberMe: true
+        });
+
+        showMessage("Sign in successful. Opening your workspace...", "success");
+
+        window.location.replace("/");
+
+      } catch (error) {
+        showMessage(error.message, "error");
+
+      } finally {
+        button.disabled = false;
+        button.textContent = "Sign In";
+      }
+    });
+
+    // CREATE ACCOUNT
+    registerForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+      clearMessage();
+
+      const name = document.getElementById("registerName").value.trim();
+      const email = document.getElementById("registerEmail").value.trim();
+      const password = document.getElementById("registerPassword").value;
+      const confirmation = document.getElementById("confirmPassword").value;
+
+      if (password !== confirmation) {
+        showMessage("Your passwords do not match.", "error");
+        return;
+      }
+
+      if (password.length < 8) {
+        showMessage("Your password must contain at least 8 characters.", "error");
+        return;
+      }
+
+      const button = document.getElementById("registerButton");
+
+      button.disabled = true;
+      button.textContent = "Creating account...";
+
+      try {
+        await sendAuthRequest("sign-up/email", {
+          name: name,
+          email: email,
+          password: password
+        });
+
+        showMessage("Account created successfully. Opening your workspace...", "success");
+
+        window.location.replace("/");
+
+      } catch (error) {
+        showMessage(error.message, "error");
+
+      } finally {
+        button.disabled = false;
+        button.textContent = "Create Account";
+      }
+    });
+
+    checkExistingSession();
+  </script>
+</body>
+</html>
