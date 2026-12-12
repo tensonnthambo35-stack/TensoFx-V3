@@ -1,11 +1,12 @@
+
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#070d18">
-  <meta name="description" content="TensoFx — your AI trading analyst for TemplerFX MT5.">
-  <title>TensoFx — Trading Intelligence</title>
+  <meta name="description" content="TensoFX — your AI trading analyst for TemplerFX MT5.">
+  <title>TensoFX — Trading Intelligence</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -13,9 +14,9 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#home" aria-label="TensoFx home">
+      <a class="brand" href="#home" aria-label="TensoFX home">
         <span class="brand-mark">TX</span>
-        <span><strong>Trading Intelligence</strong><small>TENSOFX V3</small></span>
+        <span><strong>Trading Intelligence</strong><small>TENSOFX V4</small></span>
       </a>
       <div class="connection-pill" id="connectionPill"><i></i><span>MT5 OFFLINE</span></div>
     </header>
@@ -23,7 +24,7 @@
     <main id="mainContent">
       <section class="view active" id="view-home" aria-labelledby="homeTitle">
         <div class="eyebrow">YOUR TRADING COMMAND CENTRE</div>
-        <h1 id="homeTitle">Welcome, Tenson</h1>
+        <h1 id="homeTitle">Welcome</h1>
         <p class="muted">Clear analysis. Disciplined decisions. No invented market data.</p>
         <div class="status-banner">
           <div class="status-icon">↔</div><div class="grow"><strong>Waiting for MT5 bridge</strong><p>Connect your TemplerFX MT5 terminal to unlock verified prices and analysis.</p></div><span class="status-tag">OFFLINE</span>
@@ -77,9 +78,16 @@
 
       <section class="view" id="view-profile" aria-labelledby="profileTitle">
         <div class="eyebrow">ACCOUNT &amp; CONFIGURATION</div><h1 id="profileTitle">Profile</h1>
-        <section class="panel profile-head"><div class="profile-avatar">T</div><div><strong>Tenson Nthambo</strong><small>TensoFx V3 workspace</small></div><span class="tag">LOCAL PROFILE</span></section>
+        <section class="panel profile-head">
+          <div class="profile-avatar" id="profileAvatar">?</div>
+          <div>
+            <strong id="profileName">Loading account...</strong>
+            <small id="profileEmail">Checking authenticated account...</small>
+          </div>
+          <span class="tag" id="profileStatus">VERIFYING</span>
+        </section>
         <section class="panel"><div class="panel-heading"><div><span class="eyebrow">BROKER BRIDGE</span><h2>MT5 connection</h2></div><span class="tag danger">NOT CONNECTED</span></div><div class="broker-row"><div class="broker-logo">MT5</div><div class="grow"><strong>TemplerFX MT5</strong><small>Read-only market data connection</small></div><span class="tag">OFFLINE</span></div><div class="diagnostics"><div><span>Status</span><strong>Not connected</strong></div><div><span>Broker server</span><strong>Unknown</strong></div><div><span>Data feed</span><strong>No data received</strong></div><div><span>Last update</span><strong>Never</strong></div><div><span>Instruments</span><strong>0</strong></div></div>
-          <h3 class="subheading">Connection steps</h3><ol class="steps"><li>Run the TensoFx MT5 bridge on a supported computer or server.</li><li>Allow read-only access to market prices and candle history.</li><li>Enter the bridge endpoint in the future connection settings.</li><li>Verify the connection timestamp and feed freshness before analysis.</li></ol><div class="notice">This preview does not connect to MT5 yet. Never enter your MT5 password into this website.</div>
+          <h3 class="subheading">Connection steps</h3><ol class="steps"><li>Run the TensoFX MT5 bridge on a supported computer or server.</li><li>Allow read-only access to market prices and candle history.</li><li>Enter the bridge endpoint in the future connection settings.</li><li>Verify the connection timestamp and feed freshness before analysis.</li></ol><div class="notice">This dashboard does not connect to MT5 yet. Never enter your MT5 password into this website.</div>
         </section>
         <section class="panel"><div class="panel-heading"><div><span class="eyebrow">PERSONAL SETTINGS</span><h2>Preferences</h2></div></div>
           <label class="field-label" for="tradingStyle">Trading style</label><select id="tradingStyle"><option>Scalping (5m–15m)</option><option>Day trading (1h–4h)</option></select>
@@ -89,11 +97,11 @@
           <h3 class="subheading">Notifications</h3><div class="toggle-list"><label>New BUY / SELL signals<input type="checkbox" checked></label><label>Stop-loss / take-profit events<input type="checkbox" checked></label><label>High-impact economic events<input type="checkbox" checked></label><label>MT5 connection problems<input type="checkbox" checked></label></div>
           <button class="btn btn-primary full" id="savePreferences">Save preferences</button><p id="saveMessage" class="save-message" aria-live="polite"></p>
         </section>
-        <section class="panel"><h2>Security &amp; data</h2><p class="muted">This foundation runs locally in your browser. Account authentication and secure bridge pairing will be added in a later integration stage.</p><span class="micro-note">No broker credentials are stored by this preview.</span></section>
+        <section class="panel"><h2>Security &amp; data</h2><p class="muted">Your account identity is verified through your secure TensoFX sign-in session. Preferences, watchlists and trading records will be connected to your individual account database in the next integration stage.</p><span class="micro-note">Never store or share your broker password on this website.</span></section>
       </section>
 
       <section class="view" id="view-welcome" aria-labelledby="welcomeTitle">
-        <div class="welcome-mark">TX</div><div class="eyebrow">TENSOFX V3 · TRADING INTELLIGENCE</div><h1 id="welcomeTitle">Your AI trading analyst, wired to <span class="gold-text">TemplerFX MT5</span></h1><p class="muted">Technical and fundamental analysis, transparent signals and realistic paper trading — built around verified broker data.</p><button class="btn btn-primary full" data-go="home">Open dashboard</button>
+        <div class="welcome-mark">TX</div><div class="eyebrow">TENSOFX V4 · TRADING INTELLIGENCE</div><h1 id="welcomeTitle">Your AI trading analyst, wired to <span class="gold-text">TemplerFX MT5</span></h1><p class="muted">Technical and fundamental analysis, transparent signals and realistic paper trading — built around verified broker data.</p><button class="btn btn-primary full" data-go="home">Open dashboard</button>
         <div class="panel"><h2>Live TemplerFX data</h2><p>Broker prices and spreads from your MT5 terminal. No sample prices or simulated market feeds.</p></div><div class="decision-strip"><span>BUY</span><span>SELL</span><span>WAIT</span></div><p class="micro-note center">Analytical assistance only. Trading forex and gold involves substantial risk.</p>
       </section>
     </main>
