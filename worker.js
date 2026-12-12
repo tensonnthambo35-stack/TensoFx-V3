@@ -1,6 +1,11 @@
 
+import { runAuthMigrations } from "./auth-migration.js";
+import { createAuth } from "./auth.js";
+
+const APP_URL = "https://tensofx-v4.tensonnthambo35.workers.dev";
+
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://tensofx-v4.tensonnthambo35.workers.dev",
+  "Access-Control-Allow-Origin": APP_URL,
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Cache-Control": "no-store"
@@ -13,11 +18,60 @@ function json(data, status = 200) {
   });
 }
 
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) {
+    return false;
+  }
+
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) {
+    difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return difference === 0;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith("/api/")) {
+
+      // Temporary protected database migration
+      if (url.pathname === "/api/setup/migrate") {
+        if (request.method !== "POST") {
+          return json({ error: "Method not allowed" }, 405);
+        }
+
+        if (request.headers.get("Origin") !== APP_URL) {
+          return json({ error: "Forbidden origin" }, 403);
+        }
+
+        const suppliedKey = request.headers.get("Authorization") || "";
+        const expectedKey = env.TENSOFX_MIGRATION_KEY
+          ? `Bearer ${env.TENSOFX_MIGRATION_KEY}`
+          : "";
+
+        if (!expectedKey || !safeEqual(suppliedKey, expectedKey)) {
+          return json({ error: "Unauthorized" }, 401);
+        }
+
+        try {
+          const result = await runAuthMigrations(env);
+          return json(result);
+        } catch (error) {
+          console.error("TensoFX auth migration failed:", error);
+          return json({
+            error: "Migration failed. Check Worker logs for details."
+          }, 500);
+        }
+      }
+
+      // Better Auth endpoints
+      if (url.pathname.startsWith("/api/auth/")) {
+        const auth = createAuth(env);
+        return auth.handler(request);
+      }
+
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: corsHeaders });
       }
