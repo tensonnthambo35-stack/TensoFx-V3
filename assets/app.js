@@ -439,9 +439,28 @@ try {
   }
 } catch (e) {}
 
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+// Remove the legacy service worker and its cached dashboard files.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+
+      await Promise.all(
+        registrations.map(registration => registration.unregister())
+      );
+
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+
+        await Promise.all(
+          cacheNames.map(cacheName => caches.delete(cacheName))
+        );
+      }
+
+      console.info('TensoFX legacy service workers and caches cleared.');
+    } catch (error) {
+      console.error('TensoFX service worker cleanup failed:', error);
+    }
   });
 }
 
