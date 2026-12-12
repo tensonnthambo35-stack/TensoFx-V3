@@ -1,5 +1,6 @@
+
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://tensofx-v3-app.tensonnthambo35.workers.dev",
+  "Access-Control-Allow-Origin": "https://tensofx-v4.tensonnthambo35.workers.dev",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Cache-Control": "no-store"
