@@ -1,5 +1,29 @@
-const CACHE='tensofx-v3-foundation-1';
-const FILES=['./','./index.html','./styles.css','./app.js','./manifest.webmanifest','./assets/icon.svg'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));
-self.addEventListener('fetch',event=>{if(event.request.method!=='GET')return;event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy));return response}).catch(()=>caches.match('./index.html'))))});
+
+self.addEventListener('install', event => {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    await self.clients.claim();
+
+    // Remove all old cached application files.
+    const cacheNames = await caches.keys();
+
+    await Promise.all(
+      cacheNames.map(cacheName => caches.delete(cacheName))
+    );
+
+    // Retire this service worker permanently.
+    await self.registration.unregister();
+
+    // Reload open app pages so they request fresh files.
+    const clients = await self.clients.matchAll({
+      type: 'window'
+    });
+
+    await Promise.all(
+      clients.map(client => client.navigate(client.url))
+    );
+  })());
+});
