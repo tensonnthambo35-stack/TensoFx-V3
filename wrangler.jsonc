@@ -9,6 +9,12 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
+  "kv_namespaces": [
+    {
+      "binding": "MARKET_DATA",
+      "id": "9fbfd8f5c9b24d4b841c5968c72cb579"
+    }
+  ],
   "observability": {
     "enabled": true
   }
