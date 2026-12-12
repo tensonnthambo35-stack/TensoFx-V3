@@ -3,6 +3,7 @@ const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
 const API_URL = 'https://tensofx-v4.tensonnthambo35.workers.dev/api/market-data';
+const SESSION_URL = '/api/auth/get-session';
 const POLL_INTERVAL = 15000;
 const CONNECTION_TIMEOUT = 180000;
 const LIVE_TICK_AGE = 300;
@@ -32,6 +33,100 @@ let connectionState = 'checking';
 let lastReceivedAt = null;
 let lastTickTime = null;
 let lastFeedMessage = 'Checking the MT5 data feed…';
+
+let authenticatedUser = null;
+
+// Load the real Better Auth session and populate the account identity.
+async function loadAuthenticatedUser() {
+  const nameElement = $('#profileName');
+  const emailElement = $('#profileEmail');
+  const avatarElement = $('#profileAvatar');
+  const statusElement = $('#profileStatus');
+  const homeTitle = $('#homeTitle');
+
+  try {
+    const response = await fetch(SESSION_URL, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: {
+        'Accept': 'application/json'
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Session check returned HTTP ' + response.status);
+    }
+
+    const sessionData = await response.json();
+
+    // A null session means the visitor is not signed in.
+    if (!sessionData || !sessionData.user) {
+      window.location.replace('/login');
+      return;
+    }
+
+    const user = sessionData.user;
+
+    authenticatedUser = {
+      id: user.id,
+      name: typeof user.name === 'string' ? user.name.trim() : '',
+      email: typeof user.email === 'string' ? user.email.trim() : ''
+    };
+
+    const displayName =
+      authenticatedUser.name ||
+      authenticatedUser.email ||
+      'TensoFX User';
+
+    const firstName = displayName.split(/\s+/)[0];
+
+    if (nameElement) {
+      nameElement.textContent = displayName;
+    }
+
+    if (emailElement) {
+      emailElement.textContent = authenticatedUser.email || 'Email not available';
+    }
+
+    if (avatarElement) {
+      avatarElement.textContent = firstName.charAt(0).toUpperCase() || '?';
+    }
+
+    if (statusElement) {
+      statusElement.textContent = 'SIGNED IN';
+      statusElement.classList.remove('danger');
+    }
+
+    if (homeTitle) {
+      homeTitle.textContent = 'Welcome, ' + firstName;
+    }
+
+    console.info('TensoFX authenticated account loaded.');
+  } catch (error) {
+    console.error('TensoFX account session could not be loaded:', error);
+
+    if (nameElement) {
+      nameElement.textContent = 'Account unavailable';
+    }
+
+    if (emailElement) {
+      emailElement.textContent = 'Unable to verify your session';
+    }
+
+    if (avatarElement) {
+      avatarElement.textContent = '?';
+    }
+
+    if (statusElement) {
+      statusElement.textContent = 'CHECK FAILED';
+    }
+
+    if (homeTitle) {
+      homeTitle.textContent = 'Welcome';
+    }
+  }
+}
 
 function showToast(message) {
   const el = $('#toast');
@@ -139,7 +234,7 @@ function setConnectionDisplay(state, message) {
     checking: {
       label:'MT5 CHECKING',
       title:'Checking MT5 connection',
-      description:'Contacting the TensoFx market data service.',
+      description:'Contacting the TensoFX market data service.',
       tag:'CHECKING',
       colour:'#e5b84f'
     },
@@ -344,8 +439,8 @@ async function checkMT5Connection() {
       setConnectionDisplay('offline', 'The API returned an unexpected response.');
     }
   } catch (error) {
-    console.error('TensoFx MT5 connection check failed:', error);
-    setConnectionDisplay('offline', 'Cannot reach the TensoFx market data service. Check your internet connection.');
+    console.error('TensoFX MT5 connection check failed:', error);
+    setConnectionDisplay('offline', 'Cannot reach the TensoFX market data service. Check your internet connection.');
   }
 }
 
@@ -471,5 +566,6 @@ if (['home','markets','analyst','signals','paper','profile'].includes(hash)) {
 }
 
 setConnectionDisplay('checking', 'Checking the MT5 data feed…');
+loadAuthenticatedUser();
 checkMT5Connection();
 setInterval(checkMT5Connection, POLL_INTERVAL);
