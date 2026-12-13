@@ -473,6 +473,17 @@
 
       candles = validBars;
 
+      // Publish the original broker response for deterministic analysis.
+      // The analysis engine validates the raw bars independently.
+      window.dispatchEvent(new CustomEvent('tensofx:candles-updated', {
+        detail: {
+          symbol: currentSymbol,
+          timeframe: apiTimeframe,
+          received_at: result.received_at,
+          bars: result.bars
+        }
+      }));
+
       if (wasAtLatest) {
         endIndex = candles.length;
       } else {
