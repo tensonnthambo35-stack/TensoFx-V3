@@ -60,7 +60,6 @@ async function loadAuthenticatedUser() {
 
     const sessionData = await response.json();
 
-    // A null session means the visitor is not signed in.
     if (!sessionData || !sessionData.user) {
       window.location.replace('/login');
       return;
@@ -81,50 +80,28 @@ async function loadAuthenticatedUser() {
 
     const firstName = displayName.split(/\s+/)[0];
 
-    if (nameElement) {
-      nameElement.textContent = displayName;
-    }
-
+    if (nameElement) nameElement.textContent = displayName;
     if (emailElement) {
       emailElement.textContent = authenticatedUser.email || 'Email not available';
     }
-
     if (avatarElement) {
       avatarElement.textContent = firstName.charAt(0).toUpperCase() || '?';
     }
-
     if (statusElement) {
       statusElement.textContent = 'SIGNED IN';
       statusElement.classList.remove('danger');
     }
-
-    if (homeTitle) {
-      homeTitle.textContent = 'Welcome, ' + firstName;
-    }
+    if (homeTitle) homeTitle.textContent = 'Welcome, ' + firstName;
 
     console.info('TensoFX authenticated account loaded.');
   } catch (error) {
     console.error('TensoFX account session could not be loaded:', error);
 
-    if (nameElement) {
-      nameElement.textContent = 'Account unavailable';
-    }
-
-    if (emailElement) {
-      emailElement.textContent = 'Unable to verify your session';
-    }
-
-    if (avatarElement) {
-      avatarElement.textContent = '?';
-    }
-
-    if (statusElement) {
-      statusElement.textContent = 'CHECK FAILED';
-    }
-
-    if (homeTitle) {
-      homeTitle.textContent = 'Welcome';
-    }
+    if (nameElement) nameElement.textContent = 'Account unavailable';
+    if (emailElement) emailElement.textContent = 'Unable to verify your session';
+    if (avatarElement) avatarElement.textContent = '?';
+    if (statusElement) statusElement.textContent = 'CHECK FAILED';
+    if (homeTitle) homeTitle.textContent = 'Welcome';
   }
 }
 
@@ -200,7 +177,7 @@ function renderMarkets() {
     $('#chartFav').textContent = favourites.has(selectedPair) ? '★' : '☆';
     showToast(
       latestPrices[selectedPair]
-        ? selectedPair + ' price received from MT5'
+        ? selectedPair + ' saved price displayed'
         : selectedPair + ' is not in the current MT5 feed'
     );
   }));
@@ -241,21 +218,21 @@ function setConnectionDisplay(state, message) {
     live: {
       label:'MT5 LIVE',
       title:'MT5 connected — live prices',
-      description:'Your MT5 terminal is sending recent market prices.',
+      description:'Recent MT5 uploads and fresh market ticks are available.',
       tag:'LIVE DATA',
       colour:'#54c99a'
     },
     stale: {
-      label:'MT5 CONNECTED',
-      title:'MT5 connected — old market quotes',
-      description:'The bridge is communicating, but the latest market ticks are old. The market may be closed.',
-      tag:'STALE QUOTES',
+      label:'MT5 STALE',
+      title:'Last MT5 market data is stale',
+      description:message || 'The last saved prices are shown for reference only. Do not use them to make current trading decisions.',
+      tag:'STALE DATA',
       colour:'#e5b84f'
     },
     offline: {
       label:'MT5 OFFLINE',
-      title:'MT5 disconnected',
-      description:message || 'No recent data has been received from the MT5 bridge.',
+      title:'Market data unavailable',
+      description:message || 'The market-data service cannot currently be reached.',
       tag:'OFFLINE',
       colour:'#e77979'
     }
@@ -308,8 +285,8 @@ function setConnectionDisplay(state, message) {
       diagnosticValues[1].textContent = 'TemplerFX MT5';
       diagnosticValues[2].textContent =
         state === 'live' ? 'Live prices' :
-        state === 'stale' ? 'Old market quotes' :
-        state === 'offline' ? 'No recent data' : 'Checking';
+        state === 'stale' ? 'Saved prices — stale' :
+        state === 'offline' ? 'Service unavailable' : 'Checking';
 
       diagnosticValues[3].textContent = lastReceivedAt
         ? new Date(lastReceivedAt).toLocaleString()
@@ -323,11 +300,11 @@ function setConnectionDisplay(state, message) {
   if (analystResponse && !analystResponse.dataset.userResponse) {
     analystResponse.textContent =
       state === 'live'
-        ? 'MT5 is connected and sending live prices. Technical analysis still requires verified candle history.'
+        ? 'MT5 uploads and market ticks are recent. Technical analysis still requires verified candle history.'
         : state === 'stale'
-        ? 'MT5 is communicating, but the latest market ticks are old. I will not generate live trade setups from stale prices.'
+        ? 'The last saved MT5 prices are available for reference, but they are stale. I will not generate or validate current trade setups from them.'
         : state === 'offline'
-        ? 'MT5 is currently disconnected or no recent data is available. General educational questions can still be discussed.'
+        ? 'The market-data service is currently unavailable. General educational questions can still be discussed.'
         : 'Checking the MT5 connection. Please wait.';
   }
 
@@ -339,15 +316,20 @@ function updateHomeMarketInfo() {
 
   if (metricCards.length >= 2) {
     const priceCount = Object.keys(latestPrices).length;
-
     const movers = metricCards[1];
     const value = $('strong', movers);
     const note = $('small', movers);
 
     if (value) value.textContent = priceCount ? priceCount + ' pairs' : '—';
-    if (note) note.textContent = priceCount
-      ? 'Prices received from MT5'
-      : 'Waiting for price feed';
+    if (note) {
+      note.textContent = !priceCount
+        ? 'Waiting for price feed'
+        : connectionState === 'live'
+        ? 'Fresh prices received from MT5'
+        : connectionState === 'stale'
+        ? 'Last saved prices — stale'
+        : 'Prices retained for reference';
+    }
   }
 
   const scannerTag = $('.panel-heading .tag');
@@ -362,20 +344,26 @@ function updateHomeMarketInfo() {
 
 function updateMarketData(data) {
   if (!data || !Array.isArray(data.prices)) {
+    latestPrices = {};
+    renderMarkets();
     setConnectionDisplay('offline', 'The API response did not contain valid price records.');
     return;
   }
 
   const receivedTime = Date.parse(data.received_at);
   if (!Number.isFinite(receivedTime)) {
+    latestPrices = {};
+    renderMarkets();
     setConnectionDisplay('offline', 'The MT5 data timestamp is invalid.');
     return;
   }
 
   const receivedAge = (Date.now() - receivedTime) / 1000;
 
-  if (receivedAge < -60 || receivedAge > CONNECTION_TIMEOUT) {
-    setConnectionDisplay('offline', 'The last MT5 upload is no longer recent.');
+  if (receivedAge < -60) {
+    latestPrices = {};
+    renderMarkets();
+    setConnectionDisplay('offline', 'The MT5 upload timestamp is unexpectedly in the future.');
     return;
   }
 
@@ -394,6 +382,13 @@ function updateMarketData(data) {
     }
   });
 
+  if (Object.keys(validPrices).length === 0) {
+    latestPrices = {};
+    renderMarkets();
+    setConnectionDisplay('offline', 'The saved snapshot contains no valid price records.');
+    return;
+  }
+
   latestPrices = validPrices;
   lastReceivedAt = data.received_at;
 
@@ -409,10 +404,26 @@ function updateMarketData(data) {
 
   renderMarkets();
 
-  if (tickAge <= LIVE_TICK_AGE) {
-    setConnectionDisplay('live', 'Live MT5 prices are being received.');
+  // An old upload means the bridge has not sent a recent snapshot.
+  // Keep the last valid prices visible, but explicitly mark them stale.
+  if (receivedAge > CONNECTION_TIMEOUT) {
+    setConnectionDisplay(
+      'stale',
+      'No recent MT5 upload has arrived. The last saved prices are displayed for reference only and must not be used for current trade setups. Last upload: ' +
+        formatAge(receivedAge) + '.'
+    );
+    return;
+  }
+
+  // A recent upload does not guarantee a fresh market tick.
+  // This commonly occurs when the market is closed or the terminal has old quotes.
+  if (tickAge >= -60 && tickAge <= LIVE_TICK_AGE) {
+    setConnectionDisplay('live', 'Recent MT5 uploads and fresh market ticks are available.');
   } else {
-    setConnectionDisplay('stale', 'MT5 is communicating, but the latest market ticks are old.');
+    setConnectionDisplay(
+      'stale',
+      'The MT5 service has uploaded a snapshot, but its latest market tick is old or unavailable. The saved prices are for reference only.'
+    );
   }
 }
 
@@ -433,14 +444,18 @@ async function checkMT5Connection() {
       updateMarketData(result.data);
     } else if (result.status === 'waiting') {
       latestPrices = {};
+      lastReceivedAt = null;
+      lastTickTime = null;
       renderMarkets();
-      setConnectionDisplay('offline', 'The API is online but has not received a recent MT5 upload.');
+      setConnectionDisplay('offline', 'The API is online but has not received an MT5 market-data snapshot.');
     } else {
+      latestPrices = {};
+      renderMarkets();
       setConnectionDisplay('offline', 'The API returned an unexpected response.');
     }
   } catch (error) {
     console.error('TensoFX MT5 connection check failed:', error);
-    setConnectionDisplay('offline', 'Cannot reach the TensoFX market data service. Check your internet connection.');
+    setConnectionDisplay('offline', 'Cannot reach the TensoFX market-data service. Check your internet connection.');
   }
 }
 
@@ -467,9 +482,9 @@ $('#analystForm').addEventListener('submit', e => {
   response.dataset.userResponse = 'true';
 
   response.textContent = connectionState === 'live'
-    ? `Your question: "${q}" The MT5 price feed is live, but verified candle history and a full analysis engine are still required before I can confirm a trade setup.`
+    ? `Your question: "${q}" The MT5 uploads and market ticks are recent, but verified candle history and a full analysis engine are still required before I can confirm a trade setup.`
     : connectionState === 'stale'
-    ? `Your question: "${q}" MT5 is communicating, but market quotes are stale. I cannot verify a current trade setup.`
+    ? `Your question: "${q}" The last saved MT5 prices are stale. I cannot verify a current trade setup from them.`
     : `Your question: "${q}" MT5 market data is not currently available. I can still explain trading concepts and methodology, but cannot verify current market conditions.`;
 
   $('#analystQuestion').value = '';
