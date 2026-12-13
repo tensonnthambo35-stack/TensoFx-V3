@@ -141,6 +141,53 @@ function formatAge(seconds) {
   return Math.floor(seconds / 86400) + ' days ago';
 }
 
+// Render the saved market snapshot on the Home dashboard.
+function renderHomePrices() {
+  const list = $('#homeMarketList');
+  const status = $('#homePriceStatus');
+  const ageNote = $('#homePriceAge');
+
+  if (!list || !status || !ageNote) return;
+
+  const availablePairs = pairs.filter(pair => latestPrices[pair.symbol]);
+
+  if (!availablePairs.length) {
+    status.textContent = connectionState === 'offline' ? 'OFFLINE' : 'NO DATA';
+    list.innerHTML = `
+      <div class="empty-state compact-empty">
+        <strong>No saved market snapshot yet</strong>
+        <p>Prices will appear here after the first successful MT5 upload.</p>
+      </div>`;
+    ageNote.textContent = 'No successful MT5 upload recorded on this device.';
+    return;
+  }
+
+  status.textContent = connectionState === 'live' ? 'LIVE' : 'STALE';
+
+  list.innerHTML = availablePairs.map(pair => {
+    const price = latestPrices[pair.symbol];
+    return `
+      <div class="home-price-row">
+        <span class="home-price-pair">
+          <strong>${pair.symbol}</strong>
+          <small>${pair.name}</small>
+        </span>
+        <span class="home-price-values">
+          <strong>${formatPrice(price, 'bid')}</strong>
+          <small>${formatPrice(price, 'ask')}</small>
+        </span>
+      </div>`;
+  }).join('');
+
+  const age = lastReceivedAt
+    ? formatAge(Math.max(0, (Date.now() - Date.parse(lastReceivedAt)) / 1000))
+    : 'Unknown';
+
+  ageNote.textContent = connectionState === 'live'
+    ? 'Last MT5 upload: ' + age + '. Prices are currently being refreshed.'
+    : 'Last successful MT5 upload: ' + age + '. Saved prices are stale and for reference only.';
+}
+
 // Save only successfully validated market snapshots.
 function saveMarketSnapshot(data) {
   try {
@@ -346,6 +393,7 @@ function setConnectionDisplay(state, message) {
   }
 
   updateHomeMarketInfo();
+  renderHomePrices();
 }
 
 function updateHomeMarketInfo() {
