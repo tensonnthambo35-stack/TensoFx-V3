@@ -275,6 +275,254 @@ async function saveLatestSnapshot(db, snapshot) {
   ).run();
 }
 
+async function getAuthenticatedUser(request, env) {
+  const auth = createAuth(env);
+
+  const session = await auth.api.getSession({
+    headers: request.headers
+  });
+
+  return session?.user || null;
+}
+
+async function handlePaperAccount(request, env) {
+  let user;
+
+  try {
+    user = await getAuthenticatedUser(request, env);
+  } catch (error) {
+    console.error("Paper account authentication failed:", error);
+
+    return json({
+      error: "Unable to verify your session"
+    }, 503);
+  }
+
+  if (!user) {
+    return json({
+      error: "Authentication required"
+    }, 401);
+  }
+
+  if (request.method === "GET") {
+    try {
+      const account = await env.DB.prepare(`
+        SELECT
+          account_id,
+          account_name,
+          currency,
+          initial_balance,
+          balance,
+          risk_mode,
+          risk_value,
+          daily_loss_limit_pct,
+          status,
+          created_at,
+          updated_at,
+          blown_at
+        FROM paper_accounts
+        WHERE user_id = ?
+          AND status = 'ACTIVE'
+        LIMIT 1
+      `).bind(user.id).first();
+
+      if (!account) {
+        return json({
+          status: "not_created",
+          account: null
+        });
+      }
+
+      return json({
+        status: "active",
+        account
+      });
+
+    } catch (error) {
+      console.error("Paper account read failed:", error);
+
+      return json({
+        error: "Unable to retrieve paper account"
+      }, 500);
+    }
+  }
+
+  if (request.method === "POST") {
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return json({
+        error: "Invalid JSON"
+      }, 400);
+    }
+
+    const initialBalance = body.initial_balance;
+    const riskMode = body.risk_mode ?? "percent";
+    const riskValue = body.risk_value ?? 1;
+    const dailyLossLimit = body.daily_loss_limit_pct ?? 3;
+    const currency = body.currency ?? "USD";
+    const accountName = body.account_name ?? "Paper Account";
+
+    if (
+      !Number.isFinite(initialBalance) ||
+      initialBalance <= 0 ||
+      initialBalance > 1000000000
+    ) {
+      return json({
+        error: "Initial balance must be greater than zero and within the allowed limit"
+      }, 400);
+    }
+
+    if (
+      riskMode !== "fixed" &&
+      riskMode !== "percent"
+    ) {
+      return json({
+        error: "Risk mode must be fixed or percent"
+      }, 400);
+    }
+
+    if (
+      !Number.isFinite(riskValue) ||
+      riskValue <= 0 ||
+      riskValue > 1000000 ||
+      (riskMode === "percent" && riskValue > 100)
+    ) {
+      return json({
+        error: "Invalid risk value"
+      }, 400);
+    }
+
+    if (
+      !Number.isFinite(dailyLossLimit) ||
+      dailyLossLimit <= 0 ||
+      dailyLossLimit > 100
+    ) {
+      return json({
+        error: "Daily loss limit must be greater than zero and no more than 100 percent"
+      }, 400);
+    }
+
+    if (
+      typeof currency !== "string" ||
+      !/^[A-Z]{3}$/.test(currency)
+    ) {
+      return json({
+        error: "Currency must be a valid three-letter uppercase code"
+      }, 400);
+    }
+
+    if (
+      typeof accountName !== "string" ||
+      accountName.trim().length === 0 ||
+      accountName.trim().length > 40
+    ) {
+      return json({
+        error: "Account name must contain between 1 and 40 characters"
+      }, 400);
+    }
+
+    try {
+      const existing = await env.DB.prepare(`
+        SELECT account_id
+        FROM paper_accounts
+        WHERE user_id = ?
+          AND status = 'ACTIVE'
+        LIMIT 1
+      `).bind(user.id).first();
+
+      if (existing) {
+        return json({
+          error: "An active paper account already exists",
+          account_id: existing.account_id
+        }, 409);
+      }
+
+      const now = new Date().toISOString();
+      const accountId = crypto.randomUUID();
+
+      await env.DB.prepare(`
+        INSERT INTO paper_accounts (
+          account_id,
+          user_id,
+          account_name,
+          currency,
+          initial_balance,
+          balance,
+          risk_mode,
+          risk_value,
+          daily_loss_limit_pct,
+          status,
+          created_at,
+          updated_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)
+      `).bind(
+        accountId,
+        user.id,
+        accountName.trim(),
+        currency,
+        initialBalance,
+        initialBalance,
+        riskMode,
+        riskValue,
+        dailyLossLimit,
+        now,
+        now
+      ).run();
+
+      const account = await env.DB.prepare(`
+        SELECT
+          account_id,
+          account_name,
+          currency,
+          initial_balance,
+          balance,
+          risk_mode,
+          risk_value,
+          daily_loss_limit_pct,
+          status,
+          created_at,
+          updated_at,
+          blown_at
+        FROM paper_accounts
+        WHERE account_id = ?
+          AND user_id = ?
+        LIMIT 1
+      `).bind(
+        accountId,
+        user.id
+      ).first();
+
+      return json({
+        status: "created",
+        account
+      }, 201);
+
+    } catch (error) {
+      console.error("Paper account creation failed:", error);
+
+      if (
+        String(error?.message || "").toLowerCase().includes("unique")
+      ) {
+        return json({
+          error: "An active paper account already exists"
+        }, 409);
+      }
+
+      return json({
+        error: "Unable to create paper account"
+      }, 500);
+    }
+  }
+
+  return json({
+    error: "Method not allowed"
+  }, 405);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -301,6 +549,10 @@ export default {
           status: "online",
           service: "TensoFx API"
         });
+      }
+
+      if (url.pathname === "/api/paper-account") {
+        return handlePaperAccount(request, env);
       }
 
       const supportedRoutes = [
