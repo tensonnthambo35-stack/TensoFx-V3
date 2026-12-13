@@ -98,8 +98,7 @@ export default {
 
         await env.MARKET_DATA.put(
           "latest",
-          JSON.stringify(snapshot),
-          { expirationTtl: 180 }
+          JSON.stringify(snapshot)
         );
 
         return json({
