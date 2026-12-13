@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -230,14 +229,14 @@
 
         <div class="paper-balance">
           <span>VIRTUAL ACCOUNT BALANCE</span>
-          <strong id="paperBalance">$10,000.00</strong>
-          <small id="paperAccountStatus">Starting balance · engine not active</small>
+          <strong id="paperBalance">Configuring...</strong>
+          <small id="paperAccountStatus">Personalised virtual account</small>
         </div>
 
         <div class="metric-grid three">
           <article class="metric-card">
             <span>Equity</span>
-            <strong id="paperEquity">$10,000.00</strong>
+            <strong id="paperEquity">Configuring...</strong>
             <small>Virtual account</small>
           </article>
           <article class="metric-card">
@@ -370,20 +369,20 @@
               <span class="eyebrow">SIMULATION RULES</span>
               <h2>Risk management</h2>
             </div>
-            <span class="tag">PLANNED</span>
+            <span class="tag">PERSONALISED</span>
           </div>
 
           <ul class="rule-list">
-            <li>Virtual starting capital: $10,000.</li>
-            <li>Position sizing based on the configured risk percentage.</li>
-            <li>Broker spread and realistic execution assumptions.</li>
-            <li>Automatic stop-loss and take-profit evaluation.</li>
-            <li>Maximum holding period: 48 hours.</li>
-            <li>Simulation pauses when the market feed becomes stale.</li>
+            <li>Virtual starting capital: selected by each user.</li>
+            <li>Risk preference: fixed dollar amount or percentage of account balance.</li>
+            <li>Position sizing based on structural stop-loss distance and verified broker specifications.</li>
+            <li>Broker minimum lot and lot increment must be respected.</li>
+            <li>Minimum-lot risk warnings require explicit acknowledgement.</li>
+            <li>Structural stop-loss levels are never moved closer to fit account size.</li>
             <li>No connection to live order placement.</li>
           </ul>
 
-          <div class="notice">Paper execution will remain disabled until the simulation engine and fresh market-data checks are implemented.</div>
+          <div class="notice">The account calculator assesses position sizing only. It does not place trades. Paper execution will require a separate simulation engine and fresh market-data validation.</div>
         </section>
 
         <!-- TRADE JOURNAL -->
@@ -580,6 +579,8 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <script src="app.js"></script>
+  <script src="paper-engine.js"></script>
 </body>
 </html>
