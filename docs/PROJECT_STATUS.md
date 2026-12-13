@@ -1,17 +1,17 @@
-# TensoFx V4 — Master Project Status
+TensoFx V4 — Master Project Status
 
-Repository: tensonnthambo35-stack/TensoFx-V3
-Production branch: main
-Backup branch: v3-foundation (preserve untouched)
-Production Worker: tensofx-v4
-Worker URL: https://tensofx-v4.tensonnthambo35.workers.dev
+Repository: "tensonnthambo35-stack/TensoFx-V3"
+Production branch: "main"
+Backup branch: "v3-foundation" (preserve untouched)
+Production Worker: "tensofx-v4"
+Worker URL: "https://tensofx-v4.tensonnthambo35.workers.dev"
 Last checkpoint: 13 December 2026
 
 This document is the single source of truth for TensoFx V4 development. Update it after every major milestone. Only mark features complete when verified by testing or direct inspection.
 
 ---
 
-## 1. Project objective
+1. Project objective
 
 Build TensoFx V4 as a mobile-first Forex trading intelligence assistant for TemplerFX MT5.
 
@@ -20,7 +20,7 @@ Core capabilities:
 - Live market data.
 - Historical candle data.
 - Advanced interactive charts.
-- Technical analysis.
+- Deterministic technical analysis.
 - Fundamental and economic-news analysis.
 - AI trading assistance.
 - Early setup alerts and confirmed trading signals.
@@ -28,69 +28,70 @@ Core capabilities:
 - Trading journal and performance tracking.
 - Secure, read-only MT5 connectivity.
 
-TensoFx is currently an analytical and simulated-trading assistant. It must not place live trades.
+TensoFx is an analytical and simulated-trading assistant. It must not place live trades.
 
 The technical analysis engine must determine market evidence using measurable rules. AI should explain verified findings, not invent market structure, signals or confirmations.
 
+The objective is to build a reliable trading intelligence system, not merely a chart display or an indicator collection.
+
 ---
 
-## 2. Infrastructure and architecture
+2. Infrastructure and architecture
 
-### GitHub
+GitHub
 
-- Repository: `tensonnthambo35-stack/TensoFx-V3`
-- Production branch: `main`
-- Backup branch: `v3-foundation`
+- Repository: "tensonnthambo35-stack/TensoFx-V3"
+- Production branch: "main"
+- Backup branch: "v3-foundation"
 - GitHub-to-Cloudflare deployment has been established and user-confirmed.
 
-### Cloudflare
+Cloudflare
 
-- Production Worker: `tensofx-v4`
-- Worker URL: `https://tensofx-v4.tensonnthambo35.workers.dev`
-- KV namespace: `TENSOFX_MARKET_DATA`
-- KV binding: `MARKET_DATA`
-- D1 database: `tensofx-users`
-- D1 binding: `DB`
+- Production Worker: "tensofx-v4"
+- Worker URL: "https://tensofx-v4.tensonnthambo35.workers.dev"
+- KV namespace: "TENSOFX_MARKET_DATA"
+- KV binding: "MARKET_DATA"
+- D1 database: "tensofx-users"
+- D1 binding: "DB"
 
-### Database and authentication
+Database and authentication
 
 - Better Auth is integrated.
 - D1 is configured.
 - API authentication is configured.
-- `TENSOFX_API_KEY` is stored as a Cloudflare secret.
+- "TENSOFX_API_KEY" is stored as a Cloudflare secret.
 - Never expose API keys, passwords or secret values in GitHub files.
 
-### Deployment configuration
+Deployment configuration
 
-- Wrangler configuration: `wrangler.jsonc`
-- Assets directory: `./assets`
-- Worker-first routing: `/*`
-- Deployment command: `npx wrangler deploy`
+- Wrangler configuration: "wrangler.jsonc"
+- Assets directory: "./assets"
+- Worker-first routing: "/*"
+- Deployment command: "npx wrangler deploy"
 
 Do not modify working infrastructure unnecessarily.
 
 ---
 
-## 3. MT5 bridge and market-data pipeline
+3. MT5 bridge and market-data pipeline
 
-### Completed and verified
+Completed and verified
 
 - TemplerFX MT5 connection established.
-- `TensoFxBridge.mq5` version 2.00 compiled with zero errors and zero warnings.
+- "TensoFxBridge.mq5" version 2.00 compiled with zero errors and zero warnings.
 - MT5 WebRequest permissions configured.
 - API authentication configured.
 - Expert Advisor attached to an MT5 chart.
 - Successful communication with the Cloudflare Worker confirmed.
-- Successful responses included `status:saved` and candle-group information.
+- Successful responses included "status:saved" and candle-group information.
 - Historical OHLC candle uploads established.
 - The bridge is configured for four currency pairs:
-
   - EURUSD
   - GBPUSD
   - USDJPY
   - USDCHF
 
-### Timeframes
+Timeframes
 
 - M5
 - M15
@@ -98,22 +99,22 @@ Do not modify working infrastructure unnecessarily.
 - H4
 - D1
 
-### Historical data configuration
+Historical data configuration
 
 - 250 historical bars per configured timeframe.
 - EA timer configured for 5 seconds.
 - Candle data is transmitted to Cloudflare for storage and retrieval.
 
-### Worker market-data endpoints
+Worker market-data endpoints
 
-- `GET /api/health`
-- `GET /api/market-data`
-- `POST /api/market-data`
-- `GET /api/candles`
+- "GET /api/health"
+- "GET /api/market-data"
+- "POST /api/market-data"
+- "GET /api/candles"
 
-The market-data POST endpoint is protected by `TENSOFX_API_KEY`.
+The market-data POST endpoint is protected by "TENSOFX_API_KEY".
 
-### Important safety rule
+Important safety rule
 
 The EA is a read-only market-data sender.
 
@@ -121,30 +122,30 @@ Keep MT5 Algo Trading OFF. TensoFx must not place live orders through this bridg
 
 ---
 
-## 4. Database and authentication
+4. Database and authentication
 
-### Existing database components
+Existing database components
 
 Better Auth tables:
 
-- `user`
-- `session`
-- `account`
-- `verification`
+- "user"
+- "session"
+- "account"
+- "verification"
 
 Market-data tables:
 
-- `market_latest_prices`
-- `market_candles`
+- "market_latest_prices"
+- "market_candles"
 
 Paper-trading tables:
 
-- `paper_accounts`
-- `paper_signals`
-- `paper_trades`
-- `paper_notifications`
+- "paper_accounts"
+- "paper_signals"
+- "paper_trades"
+- "paper_notifications"
 
-### Important database rules
+Important database rules
 
 - Do not modify Better Auth tables unnecessarily.
 - Inspect existing schemas before any migration.
@@ -152,7 +153,7 @@ Paper-trading tables:
 - Do not recreate existing tables or migrations without checking their current state.
 - Preserve existing user accounts and authentication functionality.
 
-### Authentication status
+Authentication status
 
 Better Auth integration is present.
 
@@ -166,13 +167,13 @@ Remaining verification:
 
 ---
 
-## 5. Frontend and chart development
+5. Frontend and chart development
 
-### Frontend
+Frontend
 
 The mobile-first TensoFx V4 interface is established.
 
-Primary frontend files are located in `assets/`.
+Primary frontend files are located in "assets/".
 
 The interface has six main navigation sections:
 
@@ -185,9 +186,9 @@ The interface has six main navigation sections:
 
 The frontend includes market-data integration and connection-state handling.
 
-### Advanced chart engine
+Advanced chart engine
 
-File: `assets/chart-engine.js`
+File: "assets/chart-engine.js"
 
 The advanced chart foundation has been implemented and the user confirmed that the chart is working as expected.
 
@@ -204,9 +205,9 @@ Completed chart capabilities include:
 
 Chart annotations must be based on structured evidence from the analysis engine. Never fabricate annotations or display unverified trading signals.
 
-### Paper trading frontend
+Paper trading frontend
 
-File: `assets/paper-engine.js`
+File: "assets/paper-engine.js"
 
 The frontend paper-trading settings and interface exist.
 
@@ -216,27 +217,27 @@ Automated signal-to-paper-trade execution, realistic simulated execution, positi
 
 ---
 
-## 6. Product blueprint and design requirements
+6. Product blueprint and design requirements
 
-Primary visual reference: `App preview.pdf`
+Primary visual reference: "App preview.pdf"
 
 Other foundational trading references:
 
-- `the-candlestick-trading-bible-(KohanFx.com).pdf`
-- `SMC_BY_MPHO.pdf`
-- `The ICT Bible V1 - By Ali Khan-1.pdf`
-- `Trendline strategy.pdf`
+- "the-candlestick-trading-bible-(KohanFx.com).pdf"
+- "SMC_BY_MPHO.pdf"
+- "The ICT Bible V1 - By Ali Khan-1.pdf"
+- "Trendline strategy.pdf"
 
 These documents must be consulted when implementing their respective trading methodologies. Preserve their actual terminology and rules. Clearly distinguish source-derived rules from engineering decisions.
 
-### Design identity
+Design identity
 
 - Dark navy/black background.
 - Muted gold accents.
 - White text.
 - Mobile-first responsive interface.
 
-### Home
+Home
 
 - Market sentiment.
 - Market movers.
@@ -244,7 +245,7 @@ These documents must be consulted when implementing their respective trading met
 - MT5 connection status.
 - Market-data freshness.
 
-### Markets
+Markets
 
 - Currency pairs.
 - Watchlists.
@@ -253,15 +254,72 @@ These documents must be consulted when implementing their respective trading met
 - Market scanners.
 - Spread monitoring.
 
-### Analyst
+Analyst
 
 - Conversational AI assistant.
 - Technical analysis.
 - Fundamental analysis.
 - Trading methodology explanations.
 - Evidence-based market commentary.
+- Structured multi-timeframe analysis.
 
-### Signals
+The Analyst interface will be improved into a mobile-first tabbed dashboard.
+
+Planned Analyst dashboard tabs
+
+1. Overview
+   - Overall market bias.
+   - Current decision.
+   - Market and data status.
+   - Evidence quality.
+   - Summary of verified findings.
+2. Trend
+   - D1, H4, H1, M15 and M5 trend assessment.
+   - Directional alignment.
+   - Trend strength and relevant market context where measurable.
+   - Conflicting timeframe information.
+3. Structure
+   - Swing highs and lows.
+   - Higher highs and higher lows.
+   - Lower highs and lower lows.
+   - BOS.
+   - CHoCH.
+   - Relevant structure evidence.
+4. Levels
+   - Support and resistance.
+   - Key price zones.
+   - Verified liquidity-related levels.
+   - Relevant price locations.
+5. Setups
+   - Developing opportunities.
+   - Confirmed setups.
+   - Entry zone.
+   - Stop loss.
+   - Take-profit targets.
+   - Risk/reward.
+   - Invalidation and expiry.
+6. Fundamental
+   - Economic calendar.
+   - Financial news.
+   - Currency impact classification.
+   - Bullish, bearish or neutral interpretation.
+   - Fundamental analysis briefs.
+
+Analyst interface requirements
+
+- Preserve the existing chart and application navigation.
+- Use the established dark navy/black and muted gold design identity.
+- Tabs must be mobile-friendly and horizontally scrollable where necessary.
+- Dashboard values must update when verified analysis data changes.
+- Each tab must display actual engine output rather than fabricated findings.
+- Unimplemented components must display "NOT YET ANALYSED".
+- When no qualifying setup exists, clearly display "NO SETUP FOUND" and "WAIT".
+- Evidence details must explain why a finding was identified.
+- Keep the conversational Analyst experience where technically compatible with the structured dashboard.
+
+The dashboard is an additional presentation and usability improvement. It does not replace any official technical analysis deliverable.
+
+Signals
 
 - Early setup alerts.
 - Confirmed signals.
@@ -273,7 +331,7 @@ These documents must be consulted when implementing their respective trading met
 - Signal expiry.
 - Invalidation conditions.
 
-### Paper trading
+Paper trading
 
 - Configurable virtual balance.
 - Equity.
@@ -284,14 +342,14 @@ These documents must be consulted when implementing their respective trading met
 - Automatic closure according to configured rules.
 - Trade history.
 
-### Profile
+Profile
 
 - MT5 connection diagnostics.
 - Broker information.
 - User preferences.
 - Risk settings.
 
-### Performance centre
+Performance centre
 
 - Trading journal.
 - Win rate.
@@ -302,7 +360,7 @@ These documents must be consulted when implementing their respective trading met
 - Exposure.
 - Strategy and timeframe performance.
 
-### Fundamental analysis
+Fundamental analysis
 
 - Economic calendar.
 - Financial news.
@@ -312,15 +370,17 @@ These documents must be consulted when implementing their respective trading met
 
 ---
 
-## 7. Trading analysis architecture
+7. Trading analysis architecture
 
-Current next development stage: Phase 2 — Technical Analysis and Strategy Modules.
+Current development stage: Phase 2 — Technical Analysis and Strategy Modules.
 
-The analysis engine must be deterministic, structured and testable.
+The existing analysis foundation is connected to the chart-data update process and Analyst interface. However, no technical strategy modules are currently registered. The technical analysis stage is therefore still in progress.
 
-### Phase 2: Technical analysis
+The analysis engine must be deterministic, structured, independently testable and explainable.
 
-First establish a consistent analysis-result schema containing:
+7.1 Analysis-result schema
+
+A consistent analysis-result schema must support:
 
 - Symbol.
 - Timeframe.
@@ -332,22 +392,212 @@ First establish a consistent analysis-result schema containing:
 - Invalidation conditions.
 - Confidence or evidence quality.
 
-Then implement the analysis components in independently testable modules:
+The schema must be consistent across all analysis modules.
 
-1. Market trend and swing structure.
-2. BOS and CHoCH.
-3. Support and resistance.
-4. Volatility.
-5. Trading sessions.
-6. Candlestick patterns.
-7. Smart Money Concepts (SMC).
-8. ICT concepts.
-9. Trendline strategy.
-10. CRT.
+Each module should return structured findings that can be consumed by the analysis engine, Analyst dashboard, chart annotations and later signal-validation components.
 
-The uploaded reference documents must guide the implementation of the respective methodologies.
+The schema must distinguish between:
 
-### Phase 3: Confluence and validation
+- Verified findings.
+- Unassessed information.
+- Insufficient evidence.
+- Conflicting evidence.
+- Stale or unavailable data.
+
+Do not treat missing information as a confirmed market condition.
+
+7.2 Phase 2 — Official technical analysis deliverables
+
+All ten deliverables below are mandatory.
+
+1. Market trend and swing structure
+
+- Identify market trend direction.
+- Detect swing highs and swing lows.
+- Identify higher highs, higher lows, lower highs and lower lows.
+- Establish measurable rules for trend classification.
+- Support multi-timeframe trend assessment.
+
+2. BOS and CHoCH
+
+- Detect Break of Structure.
+- Detect Change of Character.
+- Validate the relevant swing levels.
+- Distinguish valid structural breaks from unconfirmed movements.
+- Return structured evidence and invalidation information.
+
+3. Support and resistance
+
+- Identify relevant support and resistance levels.
+- Establish measurable level and zone criteria.
+- Evaluate level relevance.
+- Provide structured price levels for chart annotations.
+- Avoid presenting arbitrary price levels as verified support or resistance.
+
+4. Volatility
+
+- Measure market volatility.
+- Classify market conditions using testable rules.
+- Identify unusually low or high volatility.
+- Provide volatility context for later setup validation.
+
+5. Trading sessions
+
+- Identify relevant trading sessions.
+- Account for the configured Africa/Blantyre time zone.
+- Determine active sessions and session overlap.
+- Distinguish session context from actual market-data freshness.
+- Avoid assuming that an active session automatically means a valid trading opportunity.
+
+6. Candlestick patterns
+
+- Identify supported candlestick patterns.
+- Define measurable recognition criteria.
+- Evaluate candle context.
+- Return the pattern name, direction and relevant candle information.
+- Avoid treating a pattern alone as a confirmed trade.
+
+7. Smart Money Concepts (SMC)
+
+- Implement the SMC methodology using "SMC_BY_MPHO.pdf".
+- Preserve the reference document's actual terminology and rules.
+- Make each implemented concept independently testable.
+- Record the evidence supporting each finding.
+
+8. ICT concepts
+
+- Implement ICT methodology using "The ICT Bible V1 - By Ali Khan-1.pdf".
+- Preserve the reference document's actual terminology and rules.
+- Make each implemented concept independently testable.
+- Record the evidence supporting each finding.
+
+9. Trendline strategy
+
+- Implement the methodology using "Trendline strategy.pdf".
+- Establish measurable trendline construction and validation rules.
+- Identify relevant interactions and breaks.
+- Return structured evidence and invalidation information.
+
+10. CRT
+
+- Implement the CRT methodology.
+- Establish testable rules based on the agreed methodology.
+- Identify relevant range conditions and confirmations.
+- Return structured findings and invalidation information.
+
+The official ten deliverables must remain visible in project tracking until individually implemented and verified.
+
+7.3 Additional Phase 2 engineering improvements
+
+These improvements are being introduced alongside the official deliverables to make the analysis system more reliable and useful.
+
+They do not replace or reduce the ten official requirements.
+
+A. Market Context Engine
+
+Build the foundational market-context component to consolidate:
+
+- Trend context.
+- Market condition.
+- Volatility context.
+- Trading-session context.
+- Multi-timeframe alignment.
+- Data-quality information.
+
+The Market Context Engine is the immediate development priority within Phase 2.
+
+It is a foundation for the other modules, not a replacement for them.
+
+B. Multi-timeframe analysis
+
+- Analyse D1, H4, H1, M15 and M5.
+- Compare directional alignment.
+- Identify conflicts between higher and lower timeframes.
+- Display the timeframe responsible for each finding.
+- Avoid treating several correlated timeframe observations as independent confirmations.
+
+C. Structured evidence and traceability
+
+Every finding should include relevant information such as:
+
+- Module or methodology name.
+- Finding identifier.
+- Symbol and timeframe.
+- Direction where applicable.
+- Price level or relevant candle reference.
+- Explanation.
+- Evidence strength or quality.
+- Detection timestamp.
+- Invalidation conditions where applicable.
+
+The engine must be able to explain how a conclusion was reached.
+
+D. Chart-analysis integration
+
+- Display verified swing points.
+- Display verified BOS and CHoCH.
+- Display support and resistance zones.
+- Display relevant strategy annotations.
+- Keep chart annotations synchronized with analysis updates.
+- Remove or update outdated annotations when the underlying evidence is invalidated.
+
+E. Module testing framework
+
+- Test each strategy module independently.
+- Test normal market conditions.
+- Test edge cases.
+- Test missing and insufficient candle data.
+- Test conflicting findings.
+- Test stale data.
+- Test different timeframes.
+- Confirm that invalid inputs cannot create false signals.
+
+F. Data diagnostics and freshness improvements
+
+- Distinguish MT5 connection status from historical chart availability.
+- Distinguish Worker receipt time from candle formation time.
+- Validate latest candle timestamps.
+- Detect stale or incomplete candle data.
+- Clearly identify market closure.
+- Prevent historical candles from being presented as live market confirmation.
+
+G. Analyst dashboard integration
+
+- Connect each tab to its corresponding analysis output.
+- Display meaningful empty states for unfinished modules.
+- Keep evidence and decision information synchronized.
+- Maintain mobile usability.
+- Preserve the existing application functionality.
+
+H. Methodology traceability
+
+- Keep the uploaded trading reference documents as the foundation for their respective methodologies.
+- Record which methodology and rules support each implemented finding.
+- Separate source-derived trading rules from engineering decisions.
+- Do not silently replace a reference methodology with generic trading assumptions.
+
+7.4 Phase 2 completion criteria
+
+Phase 2 will only be considered complete when:
+
+1. The consistent analysis-result schema is established and verified.
+2. All ten official technical analysis deliverables are implemented.
+3. Each module can be independently tested.
+4. Modules return consistent structured results.
+5. Evidence can be traced to the relevant module.
+6. Data freshness and market status are handled safely.
+7. Verified findings can be displayed in the Analyst dashboard.
+8. Relevant findings can be represented through chart annotations.
+9. Conflicting or insufficient evidence does not generate forced trading decisions.
+10. The Phase 2 implementation and tests are documented in GitHub.
+
+A module must not be marked complete simply because its interface or placeholder exists.
+
+---
+
+8. Later development phases
+
+Phase 3: Confluence and validation
 
 - Evaluate the quality of evidence.
 - Detect conflicting evidence.
@@ -359,7 +609,7 @@ The uploaded reference documents must guide the implementation of the respective
 
 Weak or conflicting evidence must produce WAIT rather than a forced signal.
 
-### Phase 4: AI analyst
+Phase 4: AI analyst
 
 AI should explain the analysis engine's verified findings.
 
@@ -373,7 +623,7 @@ It must:
 
 AI must not invent technical evidence or override the deterministic analysis engine.
 
-### Phase 5: Signals and alerts
+Phase 5: Signals and alerts
 
 Support:
 
@@ -385,7 +635,7 @@ Support:
 
 Early setup alerts must remain distinct from confirmed signals.
 
-### Phase 6: Automated paper trading
+Phase 6: Automated paper trading
 
 Only qualifying confirmed signals may automatically open simulated trades.
 
@@ -393,7 +643,7 @@ Early setup alerts must not automatically open paper trades.
 
 Implement realistic execution assumptions, position management and persistent trade records.
 
-### Phase 7: Notifications
+Phase 7: Notifications
 
 - In-app notifications.
 - Mobile notifications where technically feasible.
@@ -401,7 +651,7 @@ Implement realistic execution assumptions, position management and persistent tr
 - Invalidation alerts.
 - Paper-trade events.
 
-### Phase 8: Performance evaluation
+Phase 8: Performance evaluation
 
 Measure:
 
@@ -420,7 +670,7 @@ No strategy should be described as profitable or reliable without adequate testi
 
 ---
 
-## 8. User preferences and operating constraints
+9. User preferences and operating constraints
 
 - Platform: Mobile-first web application.
 - Broker: TemplerFX.
@@ -437,13 +687,21 @@ No strategy should be described as profitable or reliable without adequate testi
 
 Do not encode personal risk rules or position-sizing preferences without explicit confirmation.
 
+Development constraints
+
+- The user primarily works from an Android phone.
+- Provide complete replacement files rather than partial code patches.
+- Avoid unnecessary paid Agent Runner usage.
+- Prefer the established GitHub-to-Cloudflare deployment workflow.
+- Keep changes manageable and verify them before proceeding.
+
 ---
 
-## 9. Security and development rules
+10. Security and development rules
 
 - Never expose API keys, passwords or secret values.
 - Keep credentials in protected Cloudflare secrets.
-- Keep the `v3-foundation` backup branch untouched.
+- Keep the "v3-foundation" backup branch untouched.
 - Preserve working features when adding new ones.
 - Inspect existing source files before replacing them.
 - Fetch the latest complete source before preparing a replacement.
@@ -455,23 +713,7 @@ Do not encode personal risk rules or position-sizing preferences without explici
 - Do not introduce live trading execution.
 - Update this document after every major verified milestone.
 
----
-
-## 10. New conversation handover protocol
-
-Whenever development continues in a new conversation:
-
-1. Read `docs/PROJECT_STATUS.md` from the repository's `main` branch.
-2. Inspect the latest GitHub commit.
-3. Check the current production deployment when necessary.
-4. Identify the exact next unfinished task.
-5. Inspect relevant existing source files before changing them.
-6. Consult the uploaded foundational documents when implementing their trading methodologies.
-7. Preserve completed functionality.
-8. Do not restart the project or repeat completed work without a technical reason.
-9. Update this document after each major verified milestone.
-
-### File-editing workflow
+Development workflow
 
 For every source-file replacement:
 
@@ -479,15 +721,36 @@ For every source-file replacement:
 2. Inspect the entire file.
 3. Prepare a complete replacement.
 4. Preserve existing working functionality.
-5. Provide the exact filename and commit message.
+5. Provide the exact filename and copy-ready commit message.
 6. The user replaces the entire file and commits manually.
 7. Verify the resulting commit before continuing.
+8. Test the change where technically possible.
+9. Update the project status after a major verified milestone.
 
 ---
 
-## 11. Current project checkpoint
+11. New conversation handover protocol
 
-### Completed milestones
+Whenever development continues in a new conversation:
+
+1. Read "docs/PROJECT_STATUS.md" from the repository's "main" branch.
+2. Inspect the latest GitHub commit.
+3. Check the current production deployment when necessary.
+4. Identify the exact next unfinished task.
+5. Inspect relevant existing source files before changing them.
+6. Consult the uploaded foundational documents when implementing their trading methodologies.
+7. Preserve completed functionality.
+8. Do not restart the project or repeat completed work without a technical reason.
+9. Keep the official phase deliverables and additional improvements separately tracked.
+10. Update this document after each major verified milestone.
+
+The project status document is the authoritative handover record. Do not rely solely on conversation history when the current GitHub state can be inspected.
+
+---
+
+12. Current project checkpoint
+
+Completed milestones
 
 - TensoFx V4 foundation established.
 - Cloudflare Worker deployed.
@@ -502,15 +765,50 @@ For every source-file replacement:
 - Chart interaction and rendering confirmed by the user.
 - Paper-trading frontend foundation established.
 - Paper-trading backend tables and endpoints established.
+- Analysis engine foundation implemented.
+- Chart-to-analysis update integration established.
+- Analysis controller connected to the Analyst interface.
+- Analyst report formatting and timestamp display improved.
+- Insufficient evidence correctly defaults to NEUTRAL / WAIT.
 
-### Outstanding work
+Existing analysis foundation
+
+The following files are part of the current analysis foundation:
+
+- "assets/analysis-engine.js"
+- "assets/analysis-controller.js"
+- "assets/chart-engine.js"
+
+The analysis engine currently provides the foundation for:
+
+- Candle validation.
+- Data freshness assessment.
+- Market-session assessment.
+- Strategy-module registration.
+- Structured analysis results.
+- Evidence and warning reporting.
+
+The chart engine publishes candle updates for analysis.
+
+The analysis controller receives updates, runs the engine and publishes the latest analysis to the application.
+
+Current limitation:
+
+- No technical strategy modules are registered yet.
+- Trend, structure, volatility and other technical strategy findings are not yet fully implemented.
+- The current neutral result is not proof that the market has no directional trend; it reflects the absence of registered technical analysis evidence.
+
+Outstanding work
 
 - Complete authentication testing.
 - Complete live-market freshness validation.
 - Verify all six frontend sections in production.
-- Build the deterministic technical analysis engine.
-- Implement and test the individual trading methodology modules.
+- Complete Phase 2 analysis-result schema validation.
+- Build the Market Context Engine.
+- Implement and test the ten official Phase 2 deliverables.
+- Build the six-tab Analyst dashboard.
 - Integrate structured analysis evidence with chart annotations.
+- Complete multi-timeframe analysis.
 - Build signal validation and confluence.
 - Integrate the AI analyst.
 - Complete persistent paper-trading integration.
@@ -520,18 +818,39 @@ For every source-file replacement:
 
 ---
 
-## 12. Immediate next development objective
+13. Immediate next development objective
 
-**PHASE 2 — TECHNICAL ANALYSIS AND STRATEGY MODULES**
+PHASE 2 — TECHNICAL ANALYSIS AND STRATEGY MODULES
 
-The chart foundation and historical candle pipeline are established. The next task is not to rebuild the chart or restart the infrastructure.
+Immediate task: Market Context Engine foundation
 
-Begin by inspecting the current chart engine, market-data structures, candle API and uploaded trading reference documents.
+The chart foundation, historical candle pipeline and chart-to-analysis integration are established.
 
-Then define the analysis-result schema and build the deterministic technical analysis foundation.
+Do not rebuild the chart, infrastructure or existing analysis foundation without a technical reason.
 
-Develop each methodology as an independently testable module before combining evidence into signal validation.
+The next development sequence is:
 
-The objective is a reliable, explainable analysis engine that can identify valid setups and confidently return WAIT when evidence is insufficient.
+1. Inspect the current "docs/PROJECT_STATUS.md", latest GitHub commit and relevant complete source files.
+2. Inspect the analysis engine's existing result schema and module-registration architecture.
+3. Validate and finalise the consistent analysis-result schema.
+4. Implement the Market Context Engine as the first foundational analysis component.
+5. Include trend context, volatility, market condition and session context using measurable rules.
+6. Integrate its verified results into the Analyst dashboard.
+7. Build the remaining official Phase 2 modules independently and in a testable sequence.
+8. Add the additional improvements without dropping any official deliverable.
+9. Verify each milestone and update this document.
 
-Continue developing the existing TensoFx V4 implementation.
+Permanent analysis rules
+
+- No invented market evidence.
+- No forced BUY or SELL decisions.
+- Insufficient or conflicting evidence means WAIT.
+- Historical candles must never be presented as live confirmation.
+- Each module must be independently testable.
+- A displayed finding must be traceable to its source module.
+- A dashboard placeholder is not an implemented analysis feature.
+- A strategy is not considered reliable or profitable without adequate testing.
+
+Final objective: Build one integrated, deterministic, explainable and testable trading intelligence system that identifies qualifying market opportunities and confidently returns WAIT when evidence is insufficient.
+
+Continue developing the existing TensoFx V4 implementation. Preserve the existing infrastructure and completed functionality.
