@@ -14,6 +14,7 @@ const ALLOWED_TIMEFRAMES = new Set([
 const MAX_CANDLE_GROUPS = 20;
 const MAX_BARS_PER_GROUP = 500;
 const MAX_TOTAL_BARS = 5000;
+const CANDLE_BATCH_SIZE = 250;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": APP_URL,
@@ -185,6 +186,95 @@ function validateCandles(groups) {
   };
 }
 
+async function persistCandles(db, groups, updatedAt) {
+  const statements = [];
+
+  const sql = `
+    INSERT INTO market_candles (
+      symbol,
+      timeframe,
+      bar_time,
+      open,
+      high,
+      low,
+      close,
+      tick_volume,
+      spread,
+      real_volume,
+      updated_at
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(symbol, timeframe, bar_time)
+    DO UPDATE SET
+      open = excluded.open,
+      high = excluded.high,
+      low = excluded.low,
+      close = excluded.close,
+      tick_volume = excluded.tick_volume,
+      spread = excluded.spread,
+      real_volume = excluded.real_volume,
+      updated_at = excluded.updated_at
+    WHERE
+      CAST(strftime('%s', excluded.updated_at) AS INTEGER)
+      -
+      CAST(strftime('%s', market_candles.updated_at) AS INTEGER)
+      >= 30
+  `;
+
+  for (const group of groups) {
+    for (const candle of group.bars) {
+      statements.push(
+        db.prepare(sql).bind(
+          group.symbol,
+          group.timeframe,
+          Math.floor(candle.time),
+          candle.open,
+          candle.high,
+          candle.low,
+          candle.close,
+          candle.tick_volume ?? 0,
+          candle.spread ?? 0,
+          candle.real_volume ?? 0,
+          updatedAt
+        )
+      );
+    }
+  }
+
+  for (
+    let i = 0;
+    i < statements.length;
+    i += CANDLE_BATCH_SIZE
+  ) {
+    const batch = statements.slice(
+      i,
+      i + CANDLE_BATCH_SIZE
+    );
+
+    await db.batch(batch);
+  }
+
+  return statements.length;
+}
+
+async function saveLatestSnapshot(db, snapshot) {
+  await db.prepare(`
+    INSERT INTO market_latest_prices (
+      id,
+      snapshot_json,
+      received_at
+    )
+    VALUES (1, ?, ?)
+    ON CONFLICT(id)
+    DO UPDATE SET
+      snapshot_json = excluded.snapshot_json,
+      received_at = excluded.received_at
+  `).bind(
+    JSON.stringify(snapshot),
+    snapshot.received_at
+  ).run();
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -225,24 +315,6 @@ export default {
       }
 
       if (request.method === "GET") {
-        const latest = await env.MARKET_DATA.get("latest");
-
-        if (!latest) {
-          return json({
-            status: "waiting",
-            message: "No MT5 data received yet"
-          });
-        }
-
-        let snapshot;
-
-        try {
-          snapshot = JSON.parse(latest);
-        } catch {
-          return json({
-            error: "Stored market data is invalid"
-          }, 500);
-        }
 
         if (url.pathname === "/api/candles") {
           const symbol = url.searchParams.get("symbol");
@@ -272,40 +344,110 @@ export default {
 
           const limit = Math.min(requestedLimit, 500);
 
-          const group = Array.isArray(snapshot.candles)
-            ? snapshot.candles.find(
-                item =>
-                  item.symbol === symbol &&
-                  item.timeframe === timeframe
-              )
-            : null;
-
-          if (!group) {
-            return json({
-              status: "waiting",
+          try {
+            const result = await env.DB.prepare(`
+              SELECT
+                bar_time,
+                open,
+                high,
+                low,
+                close,
+                tick_volume,
+                spread,
+                real_volume,
+                updated_at
+              FROM market_candles
+              WHERE symbol = ?
+                AND timeframe = ?
+              ORDER BY bar_time DESC
+              LIMIT ?
+            `).bind(
               symbol,
               timeframe,
-              bars: [],
-              message: "No candle data received for this series"
+              limit
+            ).all();
+
+            const rows = result.results || [];
+
+            if (rows.length === 0) {
+              return json({
+                status: "waiting",
+                symbol,
+                timeframe,
+                bars: [],
+                message: "No candle data received for this series"
+              });
+            }
+
+            const receivedAt = rows[0].updated_at;
+
+            const bars = rows
+              .reverse()
+              .map(row => ({
+                time: row.bar_time,
+                open: row.open,
+                high: row.high,
+                low: row.low,
+                close: row.close,
+                tick_volume: row.tick_volume,
+                spread: row.spread,
+                real_volume: row.real_volume
+              }));
+
+            return json({
+              status: "received",
+              symbol,
+              timeframe,
+              count: bars.length,
+              received_at: receivedAt,
+              bars
+            });
+
+          } catch (error) {
+            console.error("Candle database read failed:", error);
+
+            return json({
+              error: "Unable to retrieve candle history"
+            }, 500);
+          }
+        }
+
+        try {
+          const stored = await env.DB.prepare(`
+            SELECT snapshot_json, received_at
+            FROM market_latest_prices
+            WHERE id = 1
+          `).first();
+
+          if (!stored) {
+            return json({
+              status: "waiting",
+              message: "No MT5 data received yet"
             });
           }
 
-          const bars = group.bars.slice(-limit);
+          let snapshot;
+
+          try {
+            snapshot = JSON.parse(stored.snapshot_json);
+          } catch {
+            return json({
+              error: "Stored market data is invalid"
+            }, 500);
+          }
 
           return json({
             status: "received",
-            symbol,
-            timeframe,
-            count: bars.length,
-            received_at: snapshot.received_at,
-            bars
+            data: snapshot
           });
-        }
 
-        return json({
-          status: "received",
-          data: snapshot
-        });
+        } catch (error) {
+          console.error("Market data database read failed:", error);
+
+          return json({
+            error: "Unable to retrieve market data"
+          }, 500);
+        }
       }
 
       if (request.method === "POST") {
@@ -393,25 +535,41 @@ export default {
           totalBars = validation.totalBars;
         }
 
+        const receivedAt = new Date().toISOString();
+
         const snapshot = {
           source: "TensoFxBridge",
-          received_at: new Date().toISOString(),
+          received_at: receivedAt,
           timestamp: body.timestamp || null,
           prices: body.prices,
           candles: candleGroups
         };
 
-        await env.MARKET_DATA.put(
-          "latest",
-          JSON.stringify(snapshot)
-        );
+        try {
+          const persistedBars = await persistCandles(
+            env.DB,
+            candleGroups,
+            receivedAt
+          );
 
-        return json({
-          status: "saved",
-          instruments: body.prices.length,
-          candle_groups: candleGroups.length,
-          candle_bars: totalBars
-        });
+          await saveLatestSnapshot(env.DB, snapshot);
+
+          return json({
+            status: "saved",
+            instruments: body.prices.length,
+            candle_groups: candleGroups.length,
+            candle_bars: totalBars,
+            persisted_bars: persistedBars,
+            received_at: receivedAt
+          });
+
+        } catch (error) {
+          console.error("Market data database write failed:", error);
+
+          return json({
+            error: "Unable to save market data"
+          }, 500);
+        }
       }
 
       return json({
