@@ -296,7 +296,7 @@
 
     <div class="tensofx-expanded-controls" id="tensofxExpandedControls">
       <select id="tensofxExpandedPairSelect" aria-label="Select chart pair">
-        \${AVAILABLE_PAIRS.map(pair => \`<option value="\${pair}">\${pair}</option>\`).join('')}
+        ${AVAILABLE_PAIRS.map(pair => `<option value="${pair}">${pair}</option>`).join('')}
       </select>
       <button type="button" data-action="timeframe" data-value="M5">5m</button>
       <button type="button" data-action="timeframe" data-value="M15">15m</button>
@@ -415,12 +415,12 @@
 
     try {
       const response = await fetch(
-        \`\${CANDLES_API}?\${query.toString()}\`,
+        `${CANDLES_API}?${query.toString()}`,
         { method: 'GET', cache: 'no-store' }
       );
 
       if (!response.ok) {
-        throw new Error(\`Candle API returned HTTP \${response.status}\`);
+        throw new Error(`Candle API returned HTTP ${response.status}`);
       }
 
       const result = await response.json();
@@ -435,7 +435,7 @@
         setStatus('WAITING');
         showMessage(
           'No candle history yet',
-          \`\${currentSymbol} \${apiTimeframe}: no candle rows received for this pair and timeframe.\`
+          `${currentSymbol} ${apiTimeframe}: no candle rows received for this pair and timeframe.`
         );
 
         info.textContent = 'No verified candles available.';
@@ -496,12 +496,12 @@
       );
 
       const ageLabel = Number.isFinite(ageSeconds)
-        ? \`\${Math.floor(ageSeconds)} sec ago\`
+        ? `${Math.floor(ageSeconds)} sec ago`
         : 'unknown time';
 
       info.textContent =
-        \`\${currentSymbol} · \${apiTimeframe} · \` +
-        \`\${candles.length} candles · Updated \${ageLabel}\`;
+        `${currentSymbol} · ${apiTimeframe} · ` +
+        `${candles.length} candles · Updated ${ageLabel}`;
 
     } catch (error) {
       if (thisRequest !== requestNumber) return;
@@ -729,7 +729,7 @@
       ctx.font = 'bold 9px system-ui';
       ctx.textAlign = 'left';
       ctx.fillText(
-        \`\${type} · \${item.label || ''}\`.slice(0, 34),
+        `${type} · ${item.label || ''}`.slice(0, 34),
         left + 3,
         Math.max(top + 7, y - 7)
       );
@@ -841,7 +841,7 @@
       });
 
     document.getElementById('tensofxExpandedTitle').textContent =
-      \`\${currentSymbol} · \${TIMEFRAME_LABELS[selectedTimeframe] || selectedTimeframe}\`;
+      `${currentSymbol} · ${TIMEFRAME_LABELS[selectedTimeframe] || selectedTimeframe}`;
   }
 
   function zoomChart(direction) {
@@ -903,13 +903,13 @@
       search.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    const row = document.querySelector(\`[data-pair="\${symbol}"]\`);
+    const row = document.querySelector(`[data-pair="${symbol}"]`);
 
     if (row) {
       row.click();
     } else {
       currentSymbol = symbol;
-      chartTitle.textContent = \`\${symbol} · Chart\`;
+      chartTitle.textContent = `${symbol} · Chart`;
       candles = [];
       endIndex = 0;
       verticalOffset = 0;
@@ -922,7 +922,7 @@
     }
 
     if (filter !== 'all') {
-      document.querySelector(\`[data-market-filter="\${filter}"]\`)?.click();
+      document.querySelector(`[data-market-filter="${filter}"]`)?.click();
     }
 
     syncPairSelectors();
@@ -1166,7 +1166,7 @@
 
   toolbar.innerHTML = `
     <select id="tensofxChartPairSelect" aria-label="Select chart pair">
-      \${AVAILABLE_PAIRS.map(pair => \`<option value="\${pair}">\${pair}</option>\`).join('')}
+      ${AVAILABLE_PAIRS.map(pair => `<option value="${pair}">${pair}</option>`).join('')}
     </select>
     <button type="button" data-chart-action="zoom-in">＋</button>
     <button type="button" data-chart-action="zoom-out">－</button>
@@ -1217,6 +1217,18 @@
       closeExpanded();
     }
   });
+
+  // Ensure the main chart includes the 5-minute timeframe.
+  const hasFiveMinuteButton = [...timeframeBar.querySelectorAll('button')]
+    .some(button => TIMEFRAME_MAP[button.textContent.trim().toUpperCase()] === 'M5');
+
+  if (!hasFiveMinuteButton) {
+    const fiveMinuteButton = document.createElement('button');
+    fiveMinuteButton.type = 'button';
+    fiveMinuteButton.className = timeframeBar.querySelector('button')?.className || 'chip';
+    fiveMinuteButton.textContent = '5m';
+    timeframeBar.insertBefore(fiveMinuteButton, timeframeBar.firstChild);
+  }
 
   // Support existing timeframe buttons in the dashboard.
   timeframeBar.querySelectorAll('button').forEach(button => {
