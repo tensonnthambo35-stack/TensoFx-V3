@@ -54,12 +54,8 @@
 
     maxCandles: 500,
 
-    // Worker receipt must be recent.
     receiptFreshnessLimitSeconds: 180,
 
-    // Maximum allowed age of the latest candle.
-    // Allows approximately 1.5 timeframe periods
-    // plus 90 seconds of transmission tolerance.
     candleFreshnessLimits: Object.freeze({
       M5: 540,
       M15: 1440,
@@ -68,7 +64,6 @@
       D1: 129690
     }),
 
-    // Session hours are CAT (UTC+2).
     sessions: Object.freeze({
       SYDNEY: Object.freeze({
         open: 0,
@@ -91,7 +86,6 @@
       })
     }),
 
-    // Monday 00:00 CAT to Saturday 00:00 CAT.
     weeklyOpenDay: 1,
     weeklyOpenMinute: 0,
     weeklyCloseDay: 6,
@@ -267,16 +261,6 @@
     };
   }
 
-  /*
-   * Determine the Forex weekly market status.
-   *
-   * Configured schedule:
-   * OPEN: Monday 00:00 CAT to Friday 23:59 CAT.
-   * CLOSED: Saturday and Sunday.
-   *
-   * Broker holidays and special closures are
-   * not independently verified by this schedule.
-   */
   function getWeeklyMarketStatus(clock) {
     if (!clock) {
       return {
@@ -311,10 +295,6 @@
     };
   }
 
-  /*
-   * Determine all active Forex sessions.
-   * Multiple sessions may be active simultaneously.
-   */
   function getActiveSessions(minuteOfDay) {
     const active = [];
 
@@ -388,9 +368,6 @@
     return 'UNASSESSED';
   }
 
-  /*
-   * Public market-session assessment.
-   */
   function assessMarketSession(now = Date.now()) {
     const clock = getCATClock(now);
 
@@ -436,15 +413,6 @@
     };
   }
 
-  /*
-   * Validate broker candle history.
-   *
-   * Expected timestamps:
-   * Unix seconds.
-   *
-   * Required:
-   * time, open, high, low, close.
-   */
   function validateCandles(input) {
     const issues = [];
 
@@ -630,16 +598,6 @@
     };
   }
 
-  /*
-   * Assess data freshness using:
-   * 1. Market session status.
-   * 2. Worker receipt timestamp.
-   * 3. Latest candle timestamp.
-   * 4. Selected timeframe.
-   *
-   * A recent Worker upload cannot make old
-   * historical candles appear fresh.
-   */
   function assessFreshness(
     receivedAt,
     latestCandleTime,
@@ -845,9 +803,6 @@
     };
   }
 
-  /*
-   * Register an independent analysis module.
-   */
   function registerModule(name, analyser) {
     if (
       typeof name !== 'string' ||
@@ -1042,10 +997,17 @@
   /*
    * Execute modules independently.
    *
-   * Modules only run when:
+   * The Market Context Engine may analyse validated
+   * historical candles when data is stale or the
+   * weekly market is closed. This is context only.
+   *
+   * All other strategy modules require:
    * - Weekly market is OPEN.
    * - Worker data is fresh.
    * - Latest candle is fresh.
+   *
+   * Historical context must never create trading
+   * evidence, levels, invalidation or directional bias.
    */
   function runModules(context, registeredNames) {
     const results = [];
@@ -1064,28 +1026,19 @@
       session: context.market.context
     };
 
-    if (
-      context.data.freshness !== 'FRESH' ||
-      context.market.status !== 'OPEN'
-    ) {
-      for (const name of registeredNames) {
-        skipped.push(name);
-      }
-
-      return {
-        results,
-        executed,
-        skipped,
-        failed,
-        evidence,
-        levels,
-        invalidation,
-        marketContext,
-        warnings
-      };
-    }
+    const liveAnalysisAllowed =
+      context.data.freshness === 'FRESH' &&
+      context.market.status === 'OPEN';
 
     for (const [name, analyser] of modules.entries()) {
+      const isMarketContextModule =
+        name === 'market-context';
+
+      if (!liveAnalysisAllowed && !isMarketContextModule) {
+        skipped.push(name);
+        continue;
+      }
+
       try {
         const output = analyser(context);
 
@@ -1095,12 +1048,15 @@
           );
         }
 
+        const contextOnly =
+          !liveAnalysisAllowed && isMarketContextModule;
+
         const moduleEvidence = [];
         const moduleLevels = [];
         const moduleInvalidation = [];
         const moduleWarnings = [];
 
-        if (output.evidence !== undefined) {
+        if (!contextOnly && output.evidence !== undefined) {
           if (!Array.isArray(output.evidence)) {
             moduleWarnings.push(
               'Evidence must be an array.'
@@ -1123,7 +1079,7 @@
           }
         }
 
-        if (output.levels !== undefined) {
+        if (!contextOnly && output.levels !== undefined) {
           if (!Array.isArray(output.levels)) {
             moduleWarnings.push(
               'Levels must be an array.'
@@ -1146,7 +1102,7 @@
           }
         }
 
-        if (output.invalidation !== undefined) {
+        if (!contextOnly && output.invalidation !== undefined) {
           if (!Array.isArray(output.invalidation)) {
             moduleWarnings.push(
               'Invalidation must be an array.'
@@ -1167,11 +1123,14 @@
           }
         }
 
-        const bias = DIRECTIONS.includes(output.bias)
-          ? output.bias
-          : 'NEUTRAL';
+        const bias = contextOnly
+          ? 'NEUTRAL'
+          : DIRECTIONS.includes(output.bias)
+            ? output.bias
+            : 'NEUTRAL';
 
         if (
+          !contextOnly &&
           output.bias !== undefined &&
           !DIRECTIONS.includes(output.bias)
         ) {
@@ -1180,12 +1139,14 @@
           );
         }
 
-        marketContext = normaliseMarketContext(
-          output.market_context,
-          marketContext,
-          name,
-          warnings
-        );
+        if (isMarketContextModule || liveAnalysisAllowed) {
+          marketContext = normaliseMarketContext(
+            output.market_context,
+            marketContext,
+            name,
+            warnings
+          );
+        }
 
         const notes = Array.isArray(output.notes)
           ? output.notes
@@ -1202,6 +1163,9 @@
         results.push({
           name,
           status: 'ANALYZED',
+          analysis_mode: contextOnly
+            ? 'HISTORICAL_CONTEXT_ONLY'
+            : 'LIVE_ELIGIBLE',
           bias,
           evidence: moduleEvidence,
           levels: moduleLevels,
@@ -1252,17 +1216,6 @@
     };
   }
 
-  /*
-   * Main analysis entry point.
-   *
-   * Input:
-   * {
-   *   symbol: 'EURUSD',
-   *   timeframe: 'M5',
-   *   bars: [...],
-   *   received_at: 'ISO timestamp'
-   * }
-   */
   function analyze(input) {
     if (!isPlainObject(input)) {
       throw new TypeError(
@@ -1367,10 +1320,6 @@
       ));
     }
 
-    /*
-     * Freeze shared market data before modules
-     * receive access to it.
-     */
     const immutableBars = Object.freeze(
       bars.map(bar => Object.freeze({ ...bar }))
     );
@@ -1445,9 +1394,6 @@
     return result;
   }
 
-  /*
-   * Public API
-   */
   window.TensoFxAnalysis = Object.freeze({
     version: VERSION,
     schemaVersion: SCHEMA_VERSION,
