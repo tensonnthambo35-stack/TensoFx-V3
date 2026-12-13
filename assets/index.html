@@ -49,7 +49,6 @@
           </article>
         </div>
 
-        <!-- LAST KNOWN MARKET PRICES -->
         <section class="panel home-prices-panel">
           <div class="panel-heading">
             <div>
@@ -223,34 +222,235 @@
         </div>
       </section>
 
+      <!-- PAPER TRADING WORKSPACE -->
       <section class="view" id="view-paper" aria-labelledby="paperTitle">
-        <div class="eyebrow">RISK-FREE PRACTICE</div>
+        <div class="eyebrow">STRATEGY TESTING &amp; PERFORMANCE</div>
         <h1 id="paperTitle">Paper Trading</h1>
-        <p class="muted">A virtual account for testing decisions — no real orders.</p>
+        <p class="muted">Test institutional trading setups using virtual funds before risking real capital.</p>
 
         <div class="paper-balance">
           <span>VIRTUAL ACCOUNT BALANCE</span>
           <strong id="paperBalance">$10,000.00</strong>
-          <small>Illustrative starting balance · simulation not active</small>
+          <small id="paperAccountStatus">Starting balance · engine not active</small>
         </div>
 
         <div class="metric-grid three">
-          <article class="metric-card"><span>Equity</span><strong>—</strong><small>Feed required</small></article>
-          <article class="metric-card"><span>Margin</span><strong>—</strong><small>Feed required</small></article>
-          <article class="metric-card"><span>Floating P/L</span><strong>—</strong><small>Feed required</small></article>
+          <article class="metric-card">
+            <span>Equity</span>
+            <strong id="paperEquity">$10,000.00</strong>
+            <small>Virtual account</small>
+          </article>
+          <article class="metric-card">
+            <span>Open trades</span>
+            <strong id="paperOpenTrades">0</strong>
+            <small>Active simulations</small>
+          </article>
+          <article class="metric-card">
+            <span>Net P/L</span>
+            <strong id="paperNetProfit">$0.00</strong>
+            <small>Realised result</small>
+          </article>
         </div>
 
-        <section class="panel">
-          <h2>Simulation controls</h2>
-          <p class="muted">Paper trades use live MT5 prices, broker spread, slippage and commission assumptions. Simulation pauses automatically when the feed stops.</p>
+        <!-- RAPID SCANNER -->
+        <section class="panel" id="paperScannerPanel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">AUTOMATIC MARKET MONITORING</span>
+              <h2>Rapid setup scanner</h2>
+            </div>
+            <span class="tag" id="paperScannerStatus">INACTIVE</span>
+          </div>
+
+          <p class="muted">The scanner will monitor incoming market updates for potential liquidity events, displacement and structure changes. It will evaluate candidates without requiring repeated manual analysis.</p>
+
+          <div class="diagnostics">
+            <div>
+              <span>Scanner state</span>
+              <strong id="scannerState">Not started</strong>
+            </div>
+            <div>
+              <span>Market data</span>
+              <strong id="scannerFeedState">Awaiting verified feed</strong>
+            </div>
+            <div>
+              <span>Last scan</span>
+              <strong id="scannerLastScan">Not available</strong>
+            </div>
+            <div>
+              <span>Active candidates</span>
+              <strong id="scannerCandidateCount">0</strong>
+            </div>
+          </div>
+
+          <div class="notice">The scanner is not active yet. It will only evaluate verified, sufficiently fresh market data. No fabricated setups will be displayed.</div>
+        </section>
+
+        <!-- CANDIDATE SETUPS -->
+        <section class="panel" id="paperCandidatesPanel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">OPPORTUNITY TRACKING</span>
+              <h2>Setup candidates</h2>
+            </div>
+            <span class="tag" id="candidateStatus">NO CANDIDATES</span>
+          </div>
+
+          <div class="empty-state compact-empty" id="paperCandidatesEmpty">
+            <div class="empty-symbol">⌁</div>
+            <strong>No setup candidates</strong>
+            <p>Potential setups will appear here as the scanner identifies developing market conditions.</p>
+          </div>
+
           <ul class="rule-list">
-            <li>Automatic stop-loss and take-profit handling.</li>
-            <li>Maximum holding period: 48 hours.</li>
-            <li>Trade journal and performance history.</li>
-            <li>No live account access or order placement.</li>
+            <li><strong>WATCHING:</strong> An early market condition deserves attention.</li>
+            <li><strong>POTENTIAL:</strong> Initial setup evidence is developing.</li>
+            <li><strong>WAITING:</strong> More confirmation is required.</li>
+            <li><strong>CONFIRMED:</strong> All mandatory entry conditions have passed validation.</li>
+            <li><strong>REJECTED:</strong> The candidate failed its validation rules.</li>
           </ul>
-          <div class="notice">Paper trading is locked until a fresh MT5 feed is verified.</div>
-          <button class="btn btn-primary full" data-go="profile">Connect data feed</button>
+
+          <p class="micro-note">A potential setup is not a confirmed trading signal. Status changes must be supported by new market evidence.</p>
+        </section>
+
+        <!-- INSTITUTIONAL SETUP VALIDATION -->
+        <section class="panel" id="paperValidationPanel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">ICT / SMC + CRT + MARKET STRUCTURE</span>
+              <h2>Setup validation framework</h2>
+            </div>
+            <span class="tag">NOT ACTIVE</span>
+          </div>
+
+          <p class="muted">Every candidate will be assessed against the same sequence. Unknown evidence will never be treated as confirmation.</p>
+
+          <div class="diagnostics">
+            <div>
+              <span>1. Higher-timeframe bias</span>
+              <strong id="evidenceHtf">UNKNOWN</strong>
+            </div>
+            <div>
+              <span>2. Liquidity map</span>
+              <strong id="evidenceLiquidity">UNKNOWN</strong>
+            </div>
+            <div>
+              <span>3. Liquidity sweep</span>
+              <strong id="evidenceSweep">UNKNOWN</strong>
+            </div>
+            <div>
+              <span>4. Displacement</span>
+              <strong id="evidenceDisplacement">UNKNOWN</strong>
+            </div>
+            <div>
+              <span>5. BOS / CHoCH</span>
+              <strong id="evidenceStructure">UNKNOWN</strong>
+            </div>
+            <div>
+              <span>6. FVG / order block / CRT</span>
+              <strong id="evidenceEntryZone">UNKNOWN</strong>
+            </div>
+            <div>
+              <span>7. Risk validation</span>
+              <strong id="evidenceRisk">UNKNOWN</strong>
+            </div>
+            <div>
+              <span>8. News context</span>
+              <strong id="evidenceNews">UNKNOWN</strong>
+            </div>
+          </div>
+
+          <div class="notice">Evidence states: CONFIRMED, ABSENT or UNKNOWN. Only confirmed evidence counts toward setup validation. Institutional activity is inferred from price behaviour, not directly observed bank orders.</div>
+        </section>
+
+        <!-- PAPER ACCOUNT RULES -->
+        <section class="panel" id="paperControlsPanel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">SIMULATION RULES</span>
+              <h2>Risk management</h2>
+            </div>
+            <span class="tag">PLANNED</span>
+          </div>
+
+          <ul class="rule-list">
+            <li>Virtual starting capital: $10,000.</li>
+            <li>Position sizing based on the configured risk percentage.</li>
+            <li>Broker spread and realistic execution assumptions.</li>
+            <li>Automatic stop-loss and take-profit evaluation.</li>
+            <li>Maximum holding period: 48 hours.</li>
+            <li>Simulation pauses when the market feed becomes stale.</li>
+            <li>No connection to live order placement.</li>
+          </ul>
+
+          <div class="notice">Paper execution will remain disabled until the simulation engine and fresh market-data checks are implemented.</div>
+        </section>
+
+        <!-- TRADE JOURNAL -->
+        <section class="panel" id="paperJournalPanel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">LEARN FROM EVERY TRADE</span>
+              <h2>Trade journal</h2>
+            </div>
+            <span class="tag" id="paperJournalCount">0 TRADES</span>
+          </div>
+
+          <p class="muted">Each completed simulation will preserve the evidence behind the decision, not just its profit or loss.</p>
+
+          <ul class="rule-list">
+            <li>Currency pair, direction and trading session.</li>
+            <li>Timeframe, entry, stop-loss and take-profit.</li>
+            <li>Liquidity sweep, displacement and structure evidence.</li>
+            <li>CRT, FVG and order-block context.</li>
+            <li>Risk-to-reward, spread and execution assumptions.</li>
+            <li>Maximum favourable and adverse excursion.</li>
+            <li>Exit reason and final result.</li>
+          </ul>
+
+          <div class="empty-state compact-empty" id="paperJournalEmpty">
+            <strong>Your trading journal is empty</strong>
+            <p>Completed paper trades and their analysis will be recorded here after the engine is built.</p>
+          </div>
+        </section>
+
+        <!-- PERFORMANCE REVIEW -->
+        <section class="panel" id="paperPerformancePanel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">STRATEGY PERFORMANCE</span>
+              <h2>Performance review</h2>
+            </div>
+            <span class="tag">AWAITING TRADES</span>
+          </div>
+
+          <div class="metric-grid">
+            <article class="metric-card">
+              <span>Win rate</span>
+              <strong id="paperWinRate">—</strong>
+              <small>Requires closed trades</small>
+            </article>
+            <article class="metric-card">
+              <span>Average R:R</span>
+              <strong id="paperAverageRR">—</strong>
+              <small>Requires closed trades</small>
+            </article>
+          </div>
+
+          <div class="metric-grid">
+            <article class="metric-card">
+              <span>Winning trades</span>
+              <strong id="paperWins">0</strong>
+              <small>Closed simulations</small>
+            </article>
+            <article class="metric-card">
+              <span>Losing trades</span>
+              <strong id="paperLosses">0</strong>
+              <small>Closed simulations</small>
+            </article>
+          </div>
+
+          <p class="micro-note">Performance statistics will be calculated from recorded trades. A setup score measures evidence and confluence, not guaranteed win probability.</p>
         </section>
       </section>
 
