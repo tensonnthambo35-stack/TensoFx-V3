@@ -33,8 +33,8 @@ Component| Current status
 GitHub repository| Established
 Production branch| "main"
 Cloudflare Worker V4| Deployed
-GitHub → Cloudflare automation| Restored and user-confirmed working
-Cloudflare KV| Configured
+GitHub → Cloudflare automation| Working and user-confirmed
+Cloudflare KV| Configured and operational
 KV binding| "MARKET_DATA"
 Cloudflare D1| Configured
 Better Auth| Integrated
@@ -48,11 +48,9 @@ Deployment configuration:
 - Root directory: "/"
 - Production branch: "main"
 
-Important infrastructure details
+Important infrastructure details:
 
-KV namespace ID:
-
-"9fbfd8f5c9b24d4b841c5968c72cb579"
+KV namespace ID: "9fbfd8f5c9b24d4b841c5968c72cb579"
 
 Never expose API keys, passwords or secret values in GitHub files.
 
@@ -73,14 +71,29 @@ Completed and verified
 - API authentication corrected.
 - Successful HTTP 200 response received.
 - Cloudflare accepted four price records.
+- MT5-to-Cloudflare market-data upload established.
 
 Important limitations
 
-The bridge currently transmits bid/ask prices, spread, digits and tick timestamps.
+The bridge currently transmits:
+
+- Bid prices.
+- Ask prices.
+- Spread.
+- Digits.
+- Tick timestamps.
 
 Historical OHLC candle data has not yet been established.
 
 Do not claim that candle-based indicators are operational until candle data is implemented and tested.
+
+Remaining verification
+
+- Verify automatic price updates after the Forex market reopens.
+- Confirm that the four instruments receive fresh broker prices.
+- Confirm that timestamps update correctly.
+- Confirm that the dashboard changes from STALE to LIVE when fresh data arrives.
+- Verify continuous MT5-to-Cloudflare-to-frontend data flow.
 
 4. Authentication and database
 
@@ -109,13 +122,18 @@ Do not recreate completed migrations or temporary migration endpoints without ch
 
 5. Frontend development
 
-Completed
+Completed and verified
 
 - Original frontend foundation established.
-- Navigation implemented.
-- Home, Markets, Analyst, Signals, Paper and Profile sections established.
+- Six-section navigation implemented:
+  - Home
+  - Markets
+  - Analyst
+  - Signals
+  - Paper
+  - Profile
 - User preferences and watchlist functionality implemented.
-- MT5 API polling added to "app.js".
+- MT5 API polling implemented in "assets/app.js".
 - Connection states implemented:
   - Checking
   - Live
@@ -123,20 +141,43 @@ Completed
   - Offline
 - Bid/ask price rendering implemented.
 - Profile connection diagnostics updated dynamically.
+- Home saved-market-prices panel implemented.
+- Home dashboard displays the last available market snapshot.
+- Saved prices remain visible when the live connection is interrupted.
+- LIVE and STALE status distinction implemented.
+- Price age and last-upload information displayed.
+- Empty-state handling implemented when no snapshot exists.
+- Responsive styling for the Home price panel implemented.
 - Frontend changes committed to "main".
+- User tested the production dashboard and confirmed that saved prices are retained while the market is closed.
 
-Remaining verification
+Current market-data behaviour
 
-- Confirm latest frontend is deployed.
-- Test the production website.
-- Verify frontend receives prices from the Worker.
-- Verify stale-price handling.
+LIVE
+
+- Indicates that recent market data is being received and the latest tick is fresh.
+
+STALE
+
+- Indicates that previously received prices remain available, but the data is no longer sufficiently fresh to be treated as live.
+
+OFFLINE / NO DATA
+
+- Indicates that no usable saved market snapshot is currently available or the service is unavailable.
+
+Stale prices must remain reference-only. They must not be treated as current trading prices or used to generate verified trading setups.
+
+Remaining frontend verification
+
+- Verify fresh automatic price updates after market reopening.
+- Verify LIVE/STALE transitions.
 - Verify offline handling.
-- Verify all six navigation sections.
+- Verify all six navigation sections in production.
+- Confirm the latest production deployment remains functional.
 
 6. UI and product blueprint
 
-Primary design reference: "App preview.pdf".
+Primary design reference: "App preview.pdf"
 
 Design identity:
 
@@ -162,6 +203,7 @@ Home
 - Market movers.
 - Best opportunities.
 - MT5 connection status.
+- Saved market prices and last-known snapshot.
 
 Markets
 
@@ -232,11 +274,11 @@ Performance centre
 
 Immediate priorities
 
-1. Reconcile this document against the current GitHub repository.
-2. Verify the latest Cloudflare production deployment.
-3. Complete MT5 → Cloudflare → frontend end-to-end testing.
+1. Complete end-to-end live-market validation after market reopening.
+2. Confirm automatic MT5 price updates on the production dashboard.
+3. Verify LIVE/STALE transitions using fresh and old price data.
 4. Complete authentication testing.
-5. Verify all frontend sections.
+5. Verify all six frontend sections.
 
 Further development
 
@@ -263,6 +305,8 @@ Further development
 - Prefer automated GitHub-to-Cloudflare deployments.
 - Test changes before declaring them complete.
 - Update this document after every major milestone.
+- Make controlled changes one file at a time.
+- Verify committed files before proceeding to the next development task.
 
 9. New conversation handover protocol
 
@@ -278,8 +322,14 @@ Whenever development continues in a new conversation:
 
 10. Current next development objective
 
-Reconcile the master status with the actual repository and production environment, then complete end-to-end MT5 market-data verification.
+Milestone: Live Market Validation
+
+The MT5-to-Cloudflare-to-frontend market-data pipeline has been established. The Home dashboard successfully retains the last received prices and distinguishes stale data from live data.
+
+The next objective is to validate automatic fresh-price updates when the Forex market reopens.
+
+After this milestone passes, proceed with historical candle integration and the technical analysis engine.
 
 Do not restart the project.
 
-Continue developing the existing TensoFx V4 implementation.
+Continue developing the existing TensoFx V4 implementation while preserving the established design, infrastructure and working features.
