@@ -2,19 +2,22 @@
 /*
  * TensoFX V4 — Deterministic Analysis Engine
  * Phase 2.1: Analysis Foundation
- * Version: 1.1.0
+ * Version: 1.2.0
  *
- * Responsibilities:
- * - Validate MT5 OHLC candle data.
- * - Assess market-data freshness.
- * - Standardise analysis results.
- * - Register independent strategy modules.
- * - Validate and aggregate module evidence.
+ * Improvements:
+ * - Candle-based freshness validation.
+ * - Independent Worker receipt-time validation.
+ * - CAT Forex session detection.
+ * - Session overlap detection.
+ * - Weekly Forex market status.
+ * - Timeframe-aware candle freshness.
+ * - Safe strategy-module execution.
  *
  * Safety:
  * - Never invent market data or evidence.
- * - Never approve a live trading decision.
- * - Never execute trades.
+ * - Never analyse stale data as fresh.
+ * - Never execute strategies when the market is closed.
+ * - Never approve live trading decisions.
  * - WAIT remains the default decision.
  */
 
@@ -26,8 +29,8 @@
     return;
   }
 
-  const VERSION = '1.1.0';
-  const SCHEMA_VERSION = '1.1';
+  const VERSION = '1.2.0';
+  const SCHEMA_VERSION = '1.2';
 
   const CONFIG = Object.freeze({
     symbols: Object.freeze([
@@ -45,8 +48,54 @@
       'D1'
     ]),
 
+    timezone: 'Africa/Blantyre',
+    timezoneLabel: 'CAT',
+    utcOffset: '+02:00',
+
     maxCandles: 500,
-    freshnessLimitSeconds: 180
+
+    // Worker receipt must be recent.
+    receiptFreshnessLimitSeconds: 180,
+
+    // Maximum allowed age of the latest candle.
+    // Allows approximately 1.5 timeframe periods
+    // plus 90 seconds of transmission tolerance.
+    candleFreshnessLimits: Object.freeze({
+      M5: 540,
+      M15: 1440,
+      H1: 5490,
+      H4: 21690,
+      D1: 129690
+    }),
+
+    // Session hours are CAT (UTC+2).
+    sessions: Object.freeze({
+      SYDNEY: Object.freeze({
+        open: 0,
+        close: 540
+      }),
+
+      TOKYO: Object.freeze({
+        open: 120,
+        close: 660
+      }),
+
+      LONDON: Object.freeze({
+        open: 600,
+        close: 1140
+      }),
+
+      NEW_YORK: Object.freeze({
+        open: 900,
+        close: 1440
+      })
+    }),
+
+    // Monday 00:00 CAT to Saturday 00:00 CAT.
+    weeklyOpenDay: 1,
+    weeklyOpenMinute: 0,
+    weeklyCloseDay: 6,
+    weeklyCloseMinute: 0
   });
 
   const modules = new Map();
@@ -107,6 +156,36 @@
     ]
   });
 
+  const WEEKDAYS = Object.freeze({
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6
+  });
+
+  const TIMEFRAME_SECONDS = Object.freeze({
+    M5: 300,
+    M15: 900,
+    H1: 3600,
+    H4: 14400,
+    D1: 86400
+  });
+
+  const CAT_FORMATTER = new Intl.DateTimeFormat(
+    'en-US',
+    {
+      timeZone: CONFIG.timezone,
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23'
+    }
+  );
+
   function isFiniteNumber(value) {
     return (
       typeof value === 'number' &&
@@ -116,6 +195,14 @@
 
   function isPositiveNumber(value) {
     return isFiniteNumber(value) && value > 0;
+  }
+
+  function isPlainObject(value) {
+    return (
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value)
+    );
   }
 
   function createIssue(
@@ -128,14 +215,6 @@
       message,
       severity
     };
-  }
-
-  function isPlainObject(value) {
-    return (
-      value !== null &&
-      typeof value === 'object' &&
-      !Array.isArray(value)
-    );
   }
 
   function cleanText(value, maxLength = 300) {
@@ -152,13 +231,218 @@
     return text;
   }
 
+  function getCATClock(now = Date.now()) {
+    if (!Number.isFinite(now)) {
+      return null;
+    }
+
+    const parts = CAT_FORMATTER.formatToParts(
+      new Date(now)
+    );
+
+    const values = {};
+
+    for (const part of parts) {
+      values[part.type] = part.value;
+    }
+
+    const weekday = WEEKDAYS[values.weekday];
+
+    if (weekday === undefined) {
+      return null;
+    }
+
+    const hour = Number(values.hour);
+    const minute = Number(values.minute);
+    const second = Number(values.second);
+
+    return {
+      weekday,
+      hour,
+      minute,
+      second,
+      minuteOfDay: hour * 60 + minute,
+      time: `${values.hour}:${values.minute}:${values.second}`,
+      timezone: CONFIG.timezoneLabel
+    };
+  }
+
+  /*
+   * Determine the Forex weekly market status.
+   *
+   * Configured schedule:
+   * OPEN: Monday 00:00 CAT to Friday 23:59 CAT.
+   * CLOSED: Saturday and Sunday.
+   *
+   * Broker holidays and special closures are
+   * not independently verified by this schedule.
+   */
+  function getWeeklyMarketStatus(clock) {
+    if (!clock) {
+      return {
+        status: 'UNKNOWN',
+        reason: 'CAT clock could not be determined.'
+      };
+    }
+
+    const day = clock.weekday;
+    const minute = clock.minuteOfDay;
+
+    const isOpen =
+      (
+        day >= CONFIG.weeklyOpenDay &&
+        day < CONFIG.weeklyCloseDay
+      ) ||
+      (
+        day === CONFIG.weeklyOpenDay &&
+        minute >= CONFIG.weeklyOpenMinute
+      ) ||
+      (
+        day === CONFIG.weeklyCloseDay &&
+        minute < CONFIG.weeklyCloseMinute
+      );
+
+    return {
+      status: isOpen ? 'OPEN' : 'CLOSED',
+
+      reason: isOpen
+        ? 'Inside the configured weekly Forex session.'
+        : 'Outside the configured weekly Forex session.'
+    };
+  }
+
+  /*
+   * Determine all active Forex sessions.
+   * Multiple sessions may be active simultaneously.
+   */
+  function getActiveSessions(minuteOfDay) {
+    const active = [];
+
+    for (const [name, hours] of Object.entries(
+      CONFIG.sessions
+    )) {
+      if (
+        minuteOfDay >= hours.open &&
+        minuteOfDay < hours.close
+      ) {
+        active.push(name);
+      }
+    }
+
+    return active;
+  }
+
+  function getSessionLabel(activeSessions) {
+    if (
+      activeSessions.includes('LONDON') &&
+      activeSessions.includes('NEW_YORK')
+    ) {
+      return 'LONDON_NEW_YORK_OVERLAP';
+    }
+
+    if (
+      activeSessions.includes('SYDNEY') &&
+      activeSessions.includes('TOKYO')
+    ) {
+      return 'SYDNEY_TOKYO_OVERLAP';
+    }
+
+    if (
+      activeSessions.includes('LONDON') &&
+      activeSessions.includes('TOKYO')
+    ) {
+      return 'LONDON_TOKYO_OVERLAP';
+    }
+
+    if (activeSessions.length > 1) {
+      return 'MULTI_SESSION_OVERLAP';
+    }
+
+    return activeSessions[0] || 'OFF_SESSION';
+  }
+
+  function getSessionContext(activeSessions) {
+    if (activeSessions.length === 0) {
+      return 'OFF_SESSION';
+    }
+
+    if (activeSessions.length > 1) {
+      return 'OVERLAP';
+    }
+
+    if (
+      activeSessions[0] === 'SYDNEY' ||
+      activeSessions[0] === 'TOKYO'
+    ) {
+      return 'ASIA';
+    }
+
+    if (activeSessions[0] === 'LONDON') {
+      return 'LONDON';
+    }
+
+    if (activeSessions[0] === 'NEW_YORK') {
+      return 'NEW_YORK';
+    }
+
+    return 'UNASSESSED';
+  }
+
+  /*
+   * Public market-session assessment.
+   */
+  function assessMarketSession(now = Date.now()) {
+    const clock = getCATClock(now);
+
+    if (!clock) {
+      return {
+        status: 'UNKNOWN',
+        timezone: CONFIG.timezoneLabel,
+        active_sessions: [],
+        session_label: 'UNKNOWN',
+        context: 'UNASSESSED'
+      };
+    }
+
+    const weekly = getWeeklyMarketStatus(clock);
+
+    const activeSessions =
+      weekly.status === 'OPEN'
+        ? getActiveSessions(clock.minuteOfDay)
+        : [];
+
+    return {
+      status: weekly.status,
+
+      reason: weekly.reason,
+
+      timezone: CONFIG.timezoneLabel,
+
+      local_time: clock.time,
+
+      weekday: clock.weekday,
+
+      active_sessions: activeSessions,
+
+      session_label:
+        weekly.status === 'OPEN'
+          ? getSessionLabel(activeSessions)
+          : 'MARKET_CLOSED',
+
+      context:
+        weekly.status === 'OPEN'
+          ? getSessionContext(activeSessions)
+          : 'OFF_SESSION'
+    };
+  }
+
   /*
    * Validate broker candle history.
    *
    * Expected timestamps:
    * Unix seconds.
    *
-   * Required fields:
+   * Required:
    * time, open, high, low, close.
    */
   function validateCandles(input) {
@@ -347,57 +631,155 @@
   }
 
   /*
-   * Freshness measures the time since the Worker
-   * last received the market-data update.
+   * Assess data freshness using:
+   * 1. Market session status.
+   * 2. Worker receipt timestamp.
+   * 3. Latest candle timestamp.
+   * 4. Selected timeframe.
    *
-   * It does not prove that the Forex market is open.
+   * A recent Worker upload cannot make old
+   * historical candles appear fresh.
    */
   function assessFreshness(
     receivedAt,
+    latestCandleTime,
+    timeframe,
     now = Date.now()
   ) {
+    const market = assessMarketSession(now);
+
+    if (market.status === 'CLOSED') {
+      return {
+        status: 'MARKET_CLOSED',
+        reason: 'Forex weekly market is closed.',
+        ageSeconds: null,
+        candleAgeSeconds: null,
+        receiptAgeSeconds: null,
+        market
+      };
+    }
+
     if (
-      typeof receivedAt !== 'string' ||
+      market.status !== 'OPEN' ||
       !Number.isFinite(now)
     ) {
       return {
         status: 'UNKNOWN',
+        reason: 'Market status or clock could not be verified.',
         ageSeconds: null,
-        receivedAt: null
+        candleAgeSeconds: null,
+        receiptAgeSeconds: null,
+        market
       };
     }
 
-    const timestamp = Date.parse(receivedAt);
-
-    if (!Number.isFinite(timestamp)) {
+    if (
+      typeof receivedAt !== 'string' ||
+      !isPositiveNumber(latestCandleTime) ||
+      !Number.isInteger(latestCandleTime) ||
+      !CONFIG.timeframes.includes(timeframe)
+    ) {
       return {
         status: 'UNKNOWN',
+        reason: 'Required receipt time, candle time or timeframe is missing.',
         ageSeconds: null,
-        receivedAt: null
+        candleAgeSeconds: null,
+        receiptAgeSeconds: null,
+        market
       };
     }
 
-    const difference = (now - timestamp) / 1000;
+    const receiptTimestamp = Date.parse(receivedAt);
 
-    if (difference < -60) {
+    if (!Number.isFinite(receiptTimestamp)) {
       return {
         status: 'UNKNOWN',
+        reason: 'Worker receipt timestamp is invalid.',
         ageSeconds: null,
-        receivedAt: new Date(timestamp).toISOString()
+        candleAgeSeconds: null,
+        receiptAgeSeconds: null,
+        market
       };
     }
 
-    const ageSeconds = Math.max(0, difference);
+    const nowSeconds = now / 1000;
+
+    const receiptAgeSeconds =
+      (now - receiptTimestamp) / 1000;
+
+    const candleAgeSeconds =
+      nowSeconds - latestCandleTime;
+
+    if (
+      receiptAgeSeconds < -60 ||
+      candleAgeSeconds < -60
+    ) {
+      return {
+        status: 'UNKNOWN',
+        reason: 'A timestamp is unexpectedly in the future.',
+        ageSeconds: null,
+        candleAgeSeconds: null,
+        receiptAgeSeconds: null,
+        market
+      };
+    }
+
+    const safeReceiptAge = Math.max(
+      0,
+      receiptAgeSeconds
+    );
+
+    const safeCandleAge = Math.max(
+      0,
+      candleAgeSeconds
+    );
+
+    const candleLimit =
+      CONFIG.candleFreshnessLimits[timeframe];
+
+    const receiptIsFresh =
+      safeReceiptAge <=
+      CONFIG.receiptFreshnessLimitSeconds;
+
+    const candleIsFresh =
+      safeCandleAge <= candleLimit;
+
+    let status = 'FRESH';
+    let reason = 'Worker and candle timestamps are current.';
+
+    if (!receiptIsFresh && !candleIsFresh) {
+      status = 'STALE';
+
+      reason =
+        'Both Worker receipt time and candle data are stale.';
+    } else if (!receiptIsFresh) {
+      status = 'STALE';
+
+      reason =
+        'Worker has not reported a recent data update.';
+    } else if (!candleIsFresh) {
+      status = 'STALE';
+
+      reason =
+        'Latest candle is older than the allowed timeframe threshold.';
+    }
 
     return {
-      status:
-        ageSeconds <= CONFIG.freshnessLimitSeconds
-          ? 'FRESH'
-          : 'STALE',
+      status,
+      reason,
 
-      ageSeconds: Math.floor(ageSeconds),
+      ageSeconds: Math.floor(safeCandleAge),
 
-      receivedAt: new Date(timestamp).toISOString()
+      candleAgeSeconds: Math.floor(safeCandleAge),
+
+      receiptAgeSeconds: Math.floor(safeReceiptAge),
+
+      maxCandleAgeSeconds: candleLimit,
+
+      maxReceiptAgeSeconds:
+        CONFIG.receiptFreshnessLimitSeconds,
+
+      market
     };
   }
 
@@ -425,10 +807,19 @@
         status: 'UNVERIFIED',
         freshness: 'UNKNOWN',
         age_seconds: null,
+        candle_age_seconds: null,
+        receipt_age_seconds: null,
         candle_count: 0,
         first_candle_at: null,
         last_candle_at: null,
         received_at: null
+      },
+
+      market: {
+        status: 'UNKNOWN',
+        timezone: CONFIG.timezoneLabel,
+        active_sessions: [],
+        session_label: 'UNKNOWN'
       },
 
       market_context: createEmptyContext(),
@@ -488,29 +879,13 @@
     return modules.delete(name);
   }
 
-  /*
-   * Validate and standardise one evidence item.
-   *
-   * Required:
-   * {
-   *   code: string,
-   *   description: string,
-   *   direction: BULLISH | BEARISH | NEUTRAL,
-   *   strength: LOW | MEDIUM | HIGH
-   * }
-   *
-   * Optional:
-   * {
-   *   price: number,
-   *   confirmed: boolean
-   * }
-   */
   function normaliseEvidence(item, moduleName) {
     if (!isPlainObject(item)) {
       return null;
     }
 
     const code = cleanText(item.code, 80);
+
     const description = cleanText(
       item.description,
       500
@@ -555,9 +930,6 @@
     return evidence;
   }
 
-  /*
-   * Validate and standardise a chart level.
-   */
   function normaliseLevel(item, moduleName) {
     if (!isPlainObject(item)) {
       return null;
@@ -590,9 +962,6 @@
     return level;
   }
 
-  /*
-   * Validate and standardise an invalidation condition.
-   */
   function normaliseInvalidation(item, moduleName) {
     if (!isPlainObject(item)) {
       return null;
@@ -644,13 +1013,17 @@
 
     const updated = { ...current };
 
-    for (const key of Object.keys(MARKET_CONTEXT_OPTIONS)) {
+    for (const key of Object.keys(
+      MARKET_CONTEXT_OPTIONS
+    )) {
       if (input[key] === undefined) {
         continue;
       }
 
       if (
-        !MARKET_CONTEXT_OPTIONS[key].includes(input[key])
+        !MARKET_CONTEXT_OPTIONS[key].includes(
+          input[key]
+        )
       ) {
         warnings.push(createIssue(
           'INVALID_CONTEXT_VALUE',
@@ -669,8 +1042,10 @@
   /*
    * Execute modules independently.
    *
-   * Stale or unknown market data must never
-   * be passed into strategy modules.
+   * Modules only run when:
+   * - Weekly market is OPEN.
+   * - Worker data is fresh.
+   * - Latest candle is fresh.
    */
   function runModules(context, registeredNames) {
     const results = [];
@@ -684,9 +1059,15 @@
 
     const warnings = [];
 
-    let marketContext = createEmptyContext();
+    let marketContext = {
+      ...createEmptyContext(),
+      session: context.market.context
+    };
 
-    if (context.data.freshness !== 'FRESH') {
+    if (
+      context.data.freshness !== 'FRESH' ||
+      context.market.status !== 'OPEN'
+    ) {
       for (const name of registeredNames) {
         skipped.push(name);
       }
@@ -772,10 +1153,8 @@
             );
           } else {
             for (const item of output.invalidation) {
-              const normalised = normaliseInvalidation(
-                item,
-                name
-              );
+              const normalised =
+                normaliseInvalidation(item, name);
 
               if (normalised) {
                 moduleInvalidation.push(normalised);
@@ -846,6 +1225,7 @@
         results.push({
           name,
           status: 'ERROR',
+
           error: cleanText(
             error && error.message,
             300
@@ -873,7 +1253,7 @@
   }
 
   /*
-   * Main public analysis entry point.
+   * Main analysis entry point.
    *
    * Input:
    * {
@@ -916,20 +1296,44 @@
       result.data.status = 'INVALID';
       result.warnings.push(...validation.issues);
 
+      result.market = assessMarketSession();
+
       return result;
     }
 
     const bars = validation.bars;
 
+    const market = assessMarketSession();
+
     const freshness = assessFreshness(
-      input.received_at
+      input.received_at,
+      bars[bars.length - 1].time,
+      timeframe
     );
+
+    result.market = {
+      status: market.status,
+      reason: market.reason,
+      timezone: market.timezone,
+      local_time: market.local_time,
+      active_sessions: market.active_sessions,
+      session_label: market.session_label
+    };
 
     result.data = {
       source: 'TensoFxBridge',
       status: 'VALIDATED',
+
       freshness: freshness.status,
+
       age_seconds: freshness.ageSeconds,
+
+      candle_age_seconds:
+        freshness.candleAgeSeconds,
+
+      receipt_age_seconds:
+        freshness.receiptAgeSeconds,
+
       candle_count: bars.length,
 
       first_candle_at: new Date(
@@ -940,19 +1344,32 @@
         bars[bars.length - 1].time * 1000
       ).toISOString(),
 
-      received_at: freshness.receivedAt
+      received_at:
+        typeof input.received_at === 'string' &&
+        Number.isFinite(Date.parse(input.received_at))
+          ? new Date(
+              Date.parse(input.received_at)
+            ).toISOString()
+          : null
     };
 
     if (freshness.status !== 'FRESH') {
       result.warnings.push(createIssue(
         'MARKET_DATA_NOT_FRESH',
-        'Market data is stale or its reception time cannot be verified. Strategy modules were not executed.'
+        freshness.reason
+      ));
+    }
+
+    if (market.status === 'CLOSED') {
+      result.warnings.push(createIssue(
+        'FOREX_MARKET_CLOSED',
+        'The configured weekly Forex market session is closed. Strategy modules were not executed.'
       ));
     }
 
     /*
-     * Freeze each candle and the array itself.
-     * Modules cannot alter the shared input history.
+     * Freeze shared market data before modules
+     * receive access to it.
      */
     const immutableBars = Object.freeze(
       bars.map(bar => Object.freeze({ ...bar }))
@@ -962,11 +1379,20 @@
       ...result.data
     });
 
+    const immutableMarket = Object.freeze({
+      ...result.market,
+
+      active_sessions: Object.freeze([
+        ...result.market.active_sessions
+      ])
+    });
+
     const context = Object.freeze({
       symbol,
       timeframe,
       bars: immutableBars,
-      data: immutableData
+      data: immutableData,
+      market: immutableMarket
     });
 
     const registeredNames = [...modules.keys()];
@@ -985,11 +1411,6 @@
 
     result.module_results = moduleRun.results;
 
-    /*
-     * Aggregate validated module output.
-     * This is evidence collection only.
-     * It does not approve trading signals.
-     */
     result.evidence = moduleRun.evidence;
     result.levels = moduleRun.levels;
     result.invalidation = moduleRun.invalidation;
@@ -1013,7 +1434,7 @@
     }
 
     /*
-     * Phase 2.1 does not make trading decisions.
+     * Phase 2.1 remains evidence collection only.
      * Phase 3 will implement confluence,
      * evidence quality and signal validation.
      */
@@ -1033,7 +1454,10 @@
     config: CONFIG,
 
     validateCandles,
+
     assessFreshness,
+
+    assessMarketSession,
 
     registerModule,
     unregisterModule,
