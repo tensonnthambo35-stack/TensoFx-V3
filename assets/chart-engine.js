@@ -4,9 +4,10 @@
  * Features:
  * - Verified MT5 candle history
  * - Mouse-wheel and pinch zoom
- * - Drag-to-pan historical candles
+ * - Horizontal and vertical chart panning
  * - Dedicated expanded chart workspace
- * - M5, M15, H1, H4 and D1 timeframes
+ * - 5m, 15m, 1h, 4h and 1D timeframes
+ * - Chart pair selectors
  * - Structured signal and market-structure annotations
  * - Read-only: never places broker orders
  */
@@ -24,12 +25,22 @@
   const MAX_VISIBLE = 250;
 
   const TIMEFRAME_MAP = {
-    M5: 'M5',
-    M15: 'M15',
-    H1: 'H1',
-    H4: 'H4',
-    D1: 'D1'
+    '5M': 'M5', '15M': 'M15', '1H': 'H1', '4H': 'H4', '1D': 'D1',
+    M5: 'M5', M15: 'M15', H1: 'H1', H4: 'H4', D1: 'D1'
   };
+
+  const TIMEFRAME_LABELS = {
+    M5: '5m',
+    M15: '15m',
+    H1: '1h',
+    H4: '4h',
+    D1: '1D'
+  };
+
+  const AVAILABLE_PAIRS = [
+    'EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD',
+    'USDCAD', 'NZDUSD', 'EURJPY', 'GBPJPY', 'XAUUSD'
+  ];
 
   const chartTitle = document.getElementById('chartPair');
   const chartPanel = chartTitle?.closest('.panel');
@@ -42,12 +53,13 @@
     return;
   }
 
-  let selectedTimeframe = 'M15';
+  let selectedTimeframe = 'M5';
   let currentSymbol = readSelectedSymbol();
   let candles = [];
   let requestNumber = 0;
   let visibleCount = 100;
   let endIndex = 0;
+  let verticalOffset = 0;
   let annotations = [];
   let expanded = false;
   let refreshTimer = null;
@@ -126,7 +138,9 @@
     }
 
     .tensofx-chart-toolbar button,
-    .tensofx-expanded-controls button {
+    .tensofx-expanded-controls button,
+    .tensofx-chart-toolbar select,
+    .tensofx-expanded-controls select {
       border: 1px solid #304157;
       background: #142237;
       color: #dce4ef;
@@ -134,6 +148,18 @@
       border-radius: 6px;
       font-size: 11px;
       cursor: pointer;
+    }
+
+    .tensofx-chart-toolbar select,
+    .tensofx-expanded-controls select {
+      min-width: 112px;
+      max-width: 145px;
+      padding: 7px 9px;
+      border: 1px solid #304157;
+      border-radius: 6px;
+      background: #142237;
+      color: #e4edf7;
+      font-size: 11px;
     }
 
     .tensofx-chart-toolbar button.selected,
@@ -264,16 +290,19 @@
 
   expandedView.innerHTML = `
     <div class="tensofx-expanded-heading">
-      <strong id="tensofxExpandedTitle">EURUSD · M15</strong>
+      <strong id="tensofxExpandedTitle">EURUSD · 5m</strong>
       <button id="tensofxCloseExpanded" type="button">Close chart ✕</button>
     </div>
 
     <div class="tensofx-expanded-controls" id="tensofxExpandedControls">
-      <button type="button" data-action="timeframe" data-value="M5">M5</button>
-      <button type="button" data-action="timeframe" data-value="M15">M15</button>
-      <button type="button" data-action="timeframe" data-value="H1">H1</button>
-      <button type="button" data-action="timeframe" data-value="H4">H4</button>
-      <button type="button" data-action="timeframe" data-value="D1">D1</button>
+      <select id="tensofxExpandedPairSelect" aria-label="Select chart pair">
+        \${AVAILABLE_PAIRS.map(pair => \`<option value="\${pair}">\${pair}</option>\`).join('')}
+      </select>
+      <button type="button" data-action="timeframe" data-value="M5">5m</button>
+      <button type="button" data-action="timeframe" data-value="M15">15m</button>
+      <button type="button" data-action="timeframe" data-value="H1">1h</button>
+      <button type="button" data-action="timeframe" data-value="H4">4h</button>
+      <button type="button" data-action="timeframe" data-value="D1">1D</button>
       <button type="button" data-action="zoom-in">＋ Zoom</button>
       <button type="button" data-action="zoom-out">－ Zoom</button>
       <button type="button" data-action="reset">Reset</button>
@@ -288,7 +317,7 @@
     </div>
 
     <div class="tensofx-chart-legend">
-      Scroll or pinch to zoom. Drag to move through candle history.
+      Pinch to zoom. Drag left/right to pan candle history and up/down to move the price scale.
       Select a marked annotation to inspect its details.
     </div>
 
@@ -386,12 +415,12 @@
 
     try {
       const response = await fetch(
-        `${CANDLES_API}?${query.toString()}`,
+        \`\${CANDLES_API}?\${query.toString()}\`,
         { method: 'GET', cache: 'no-store' }
       );
 
       if (!response.ok) {
-        throw new Error(`Candle API returned HTTP ${response.status}`);
+        throw new Error(\`Candle API returned HTTP \${response.status}\`);
       }
 
       const result = await response.json();
@@ -406,7 +435,7 @@
         setStatus('WAITING');
         showMessage(
           'No candle history yet',
-          `${currentSymbol} ${apiTimeframe}: no candle rows received for this pair and timeframe.`
+          \`\${currentSymbol} \${apiTimeframe}: no candle rows received for this pair and timeframe.\`
         );
 
         info.textContent = 'No verified candles available.';
@@ -467,12 +496,12 @@
       );
 
       const ageLabel = Number.isFinite(ageSeconds)
-        ? `${Math.floor(ageSeconds)} sec ago`
+        ? \`\${Math.floor(ageSeconds)} sec ago\`
         : 'unknown time';
 
       info.textContent =
-        `${currentSymbol} · ${apiTimeframe} · ` +
-        `${candles.length} candles · Updated ${ageLabel}`;
+        \`\${currentSymbol} · \${apiTimeframe} · \` +
+        \`\${candles.length} candles · Updated \${ageLabel}\`;
 
     } catch (error) {
       if (thisRequest !== requestNumber) return;
@@ -586,6 +615,9 @@
     minPrice -= padding;
     maxPrice += padding;
 
+    minPrice += verticalOffset;
+    maxPrice += verticalOffset;
+
     const priceRange = maxPrice - minPrice;
     const priceY = price =>
       top + ((maxPrice - price) / priceRange) * plotHeight;
@@ -697,7 +729,7 @@
       ctx.font = 'bold 9px system-ui';
       ctx.textAlign = 'left';
       ctx.fillText(
-        `${type} · ${item.label || ''}`.slice(0, 34),
+        \`\${type} · \${item.label || ''}\`.slice(0, 34),
         left + 3,
         Math.max(top + 7, y - 7)
       );
@@ -777,9 +809,12 @@
   function changeTimeframe(value) {
     if (!TIMEFRAME_MAP[value]) return;
 
-    selectedTimeframe = value;
+    selectedTimeframe = TIMEFRAME_MAP[String(value).toUpperCase()] || value;
+    if (!TIMEFRAME_MAP[selectedTimeframe]) return;
+
     visibleCount = 100;
     endIndex = candles.length;
+    verticalOffset = 0;
     candles = [];
 
     updateTimeframeButtons();
@@ -792,7 +827,7 @@
       const label = button.textContent.trim().toUpperCase();
       button.classList.toggle(
         'selected',
-        label === selectedTimeframe
+        TIMEFRAME_MAP[label] === selectedTimeframe
       );
     });
 
@@ -806,7 +841,7 @@
       });
 
     document.getElementById('tensofxExpandedTitle').textContent =
-      `${currentSymbol} · ${selectedTimeframe}`;
+      \`\${currentSymbol} · \${TIMEFRAME_LABELS[selectedTimeframe] || selectedTimeframe}\`;
   }
 
   function zoomChart(direction) {
@@ -826,7 +861,7 @@
   }
 
   function panChart(delta) {
-    if (!candles.length) return;
+    if (!candles.length || !delta) return;
 
     endIndex = Math.max(
       Math.min(visibleCount, candles.length),
@@ -834,6 +869,63 @@
     );
 
     drawAll();
+  }
+
+  function resetChartView() {
+    visibleCount = Math.min(100, candles.length || 100);
+    endIndex = candles.length;
+    verticalOffset = 0;
+    drawAll();
+  }
+
+  function syncPairSelectors() {
+    ['tensofxChartPairSelect', 'tensofxExpandedPairSelect'].forEach(id => {
+      const selector = document.getElementById(id);
+      if (selector) selector.value = currentSymbol;
+    });
+  }
+
+  function selectChartPair(symbol) {
+    if (!AVAILABLE_PAIRS.includes(symbol)) return;
+
+    const filter =
+      document.querySelector('[data-market-filter].selected')?.dataset.marketFilter || 'all';
+
+    const search = document.getElementById('pairSearch');
+    const oldQuery = search?.value || '';
+
+    if (filter !== 'all') {
+      document.querySelector('[data-market-filter="all"]')?.click();
+    }
+
+    if (search && oldQuery) {
+      search.value = '';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    const row = document.querySelector(\`[data-pair="\${symbol}"]\`);
+
+    if (row) {
+      row.click();
+    } else {
+      currentSymbol = symbol;
+      chartTitle.textContent = \`\${symbol} · Chart\`;
+      candles = [];
+      endIndex = 0;
+      verticalOffset = 0;
+      loadCandles();
+    }
+
+    if (search && search.value !== oldQuery) {
+      search.value = oldQuery;
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    if (filter !== 'all') {
+      document.querySelector(\`[data-market-filter="\${filter}"]\`)?.click();
+    }
+
+    syncPairSelectors();
   }
 
   function openExpanded() {
@@ -878,12 +970,10 @@
   }
 
   function attachPointerControls(targetCanvas) {
-    let dragging = false;
-    let lastX = 0;
-    let startX = 0;
-    let startTime = 0;
-    let moved = false;
+    const pointers = new Map();
+    let drag = null;
     let pinchDistance = 0;
+    let tapStart = null;
 
     targetCanvas.addEventListener('wheel', event => {
       event.preventDefault();
@@ -891,101 +981,183 @@
     }, { passive: false });
 
     targetCanvas.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'touch') {
-        targetCanvas.setPointerCapture(event.pointerId);
-      }
+      event.preventDefault();
 
-      dragging = true;
-      moved = false;
-      lastX = event.clientX;
-      startX = event.clientX;
-      startTime = Date.now();
+      try {
+        targetCanvas.setPointerCapture(event.pointerId);
+      } catch (_) {}
+
+      pointers.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY
+      });
+
+      if (pointers.size === 1) {
+        drag = {
+          x: event.clientX,
+          y: event.clientY,
+          startX: event.clientX,
+          startY: event.clientY,
+          moved: false,
+          started: Date.now()
+        };
+
+        tapStart = {
+          x: event.clientX,
+          y: event.clientY
+        };
+
+      } else if (pointers.size === 2) {
+        const pts = [...pointers.values()];
+
+        pinchDistance = Math.hypot(
+          pts[1].x - pts[0].x,
+          pts[1].y - pts[0].y
+        );
+
+        drag = null;
+        tapStart = null;
+      }
     });
 
     targetCanvas.addEventListener('pointermove', event => {
-      if (!dragging) return;
+      if (!pointers.has(event.pointerId)) return;
 
-      const deltaX = event.clientX - lastX;
+      pointers.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY
+      });
 
-      if (Math.abs(event.clientX - startX) > 5) moved = true;
+      if (pointers.size >= 2) {
+        const pts = [...pointers.values()];
 
-      if (moved && candles.length) {
-        const width = targetCanvas.clientWidth;
-        const pixelsPerCandle =
-          Math.max(2, (width - 75) / Math.max(1, visibleCount));
+        const distance = Math.hypot(
+          pts[1].x - pts[0].x,
+          pts[1].y - pts[0].y
+        );
 
-        const candleShift = Math.round(-deltaX / pixelsPerCandle);
+        if (pinchDistance && Math.abs(distance - pinchDistance) > 10) {
+          zoomChart(distance > pinchDistance ? 1 : -1);
+          pinchDistance = distance;
+        }
 
-        if (candleShift !== 0) {
-          panChart(candleShift);
-          lastX = event.clientX;
+        return;
+      }
+
+      if (!drag || !candles.length) return;
+
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+
+      if (
+        Math.abs(event.clientX - drag.startX) > 5 ||
+        Math.abs(event.clientY - drag.startY) > 5
+      ) {
+        drag.moved = true;
+        tapStart = null;
+      }
+
+      if (!drag.moved) return;
+
+      const pixelsPerCandle = Math.max(
+        2,
+        (targetCanvas.clientWidth - 75) / Math.max(1, visibleCount)
+      );
+
+      const candleShift = Math.round(-dx / pixelsPerCandle);
+
+      if (candleShift) {
+        panChart(candleShift);
+        drag.x = event.clientX;
+      }
+
+      if (dy) {
+        const visible = getVisibleCandles();
+
+        if (visible.length) {
+          const low = Math.min(...visible.map(bar => bar.low));
+          const high = Math.max(...visible.map(bar => bar.high));
+
+          const range = Math.max(
+            high - low,
+            Math.abs(high) * 0.0001
+          );
+
+          verticalOffset +=
+            dy * range / Math.max(40, targetCanvas.clientHeight - 95);
+
+          drawAll();
+        }
+
+        drag.y = event.clientY;
+      }
+    });
+
+    function finishPointer(event) {
+      const isTap =
+        tapStart &&
+        pointers.size === 1 &&
+        Math.hypot(
+          event.clientX - tapStart.x,
+          event.clientY - tapStart.y
+        ) < 8 &&
+        Date.now() - (drag?.started || Date.now()) < 500;
+
+      pointers.delete(event.pointerId);
+
+      if (pointers.size < 2) {
+        pinchDistance = 0;
+      }
+
+      if (isTap) {
+        const bounds = targetCanvas.getBoundingClientRect();
+        const x = event.clientX - bounds.left;
+        const visible = getVisibleCandles();
+
+        if (visible.length) {
+          const slot = (bounds.width - 75) / visible.length;
+          const index = Math.floor((x - 10) / slot);
+
+          if (index >= 0 && index < visible.length) {
+            const bar = visible[index];
+
+            const match = annotations.find(item =>
+              (!item.symbol || item.symbol === currentSymbol) &&
+              (!item.timeframe || item.timeframe === selectedTimeframe) &&
+              Number.isFinite(Number(item.price)) &&
+              Math.abs(Number(item.price) - bar.close) /
+                Math.max(1, Math.abs(bar.close)) < 0.002
+            );
+
+            if (match) {
+              showAnnotationDetails(match);
+            }
+          }
         }
       }
-    });
 
-    targetCanvas.addEventListener('pointerup', event => {
-      dragging = false;
+      if (!pointers.size) {
+        drag = null;
+        tapStart = null;
 
-      if (moved || Date.now() - startTime > 500) return;
+      } else if (pointers.size === 1) {
+        const point = [...pointers.values()][0];
 
-      const bounds = targetCanvas.getBoundingClientRect();
-      const x = event.clientX - bounds.left;
-      const visible = getVisibleCandles();
+        drag = {
+          x: point.x,
+          y: point.y,
+          startX: point.x,
+          startY: point.y,
+          moved: true,
+          started: Date.now()
+        };
 
-      if (!visible.length) return;
-
-      const left = 10;
-      const right = 65;
-      const slotWidth =
-        (bounds.width - left - right) / visible.length;
-
-      const index = Math.floor((x - left) / slotWidth);
-
-      if (index < 0 || index >= visible.length) return;
-
-      const selectedCandle = visible[index];
-
-      const matching = annotations.find(item =>
-        (!item.symbol || item.symbol === currentSymbol) &&
-        (!item.timeframe || item.timeframe === selectedTimeframe) &&
-        Number.isFinite(Number(item.price)) &&
-        Math.abs(Number(item.price) - selectedCandle.close) /
-          Math.max(1, Math.abs(selectedCandle.close)) < 0.002
-      );
-
-      if (matching) showAnnotationDetails(matching);
-    });
-
-    targetCanvas.addEventListener('pointercancel', () => {
-      dragging = false;
-    });
-
-    targetCanvas.addEventListener('touchstart', event => {
-      if (event.touches.length === 2) {
-        pinchDistance = Math.hypot(
-          event.touches[0].clientX - event.touches[1].clientX,
-          event.touches[0].clientY - event.touches[1].clientY
-        );
+        tapStart = null;
       }
-    }, { passive: true });
+    }
 
-    targetCanvas.addEventListener('touchmove', event => {
-      if (event.touches.length !== 2 || !pinchDistance) return;
-
-      const distance = Math.hypot(
-        event.touches[0].clientX - event.touches[1].clientX,
-        event.touches[0].clientY - event.touches[1].clientY
-      );
-
-      if (Math.abs(distance - pinchDistance) > 12) {
-        zoomChart(distance > pinchDistance ? 1 : -1);
-        pinchDistance = distance;
-      }
-    }, { passive: true });
-
-    targetCanvas.addEventListener('touchend', () => {
-      pinchDistance = 0;
-    });
+    targetCanvas.addEventListener('pointerup', finishPointer);
+    targetCanvas.addEventListener('pointercancel', finishPointer);
   }
 
   // Add chart controls to the existing chart panel.
@@ -993,6 +1165,9 @@
   toolbar.className = 'tensofx-chart-toolbar';
 
   toolbar.innerHTML = `
+    <select id="tensofxChartPairSelect" aria-label="Select chart pair">
+      \${AVAILABLE_PAIRS.map(pair => \`<option value="\${pair}">\${pair}</option>\`).join('')}
+    </select>
     <button type="button" data-chart-action="zoom-in">＋</button>
     <button type="button" data-chart-action="zoom-out">－</button>
     <button type="button" data-chart-action="reset">Reset</button>
@@ -1010,11 +1185,7 @@
     if (action === 'zoom-in') zoomChart(1);
     if (action === 'zoom-out') zoomChart(-1);
 
-    if (action === 'reset') {
-      visibleCount = Math.min(100, candles.length || 100);
-      endIndex = candles.length;
-      drawAll();
-    }
+    if (action === 'reset') resetChartView();
 
     if (action === 'expand') openExpanded();
   });
@@ -1038,15 +1209,13 @@
       if (action === 'zoom-in') zoomChart(1);
       if (action === 'zoom-out') zoomChart(-1);
 
-      if (action === 'reset') {
-        visibleCount = Math.min(100, candles.length || 100);
-        endIndex = candles.length;
-        drawAll();
-      }
+      if (action === 'reset') resetChartView();
     });
 
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && expanded) closeExpanded();
+    if (event.key === 'Escape' && expanded) {
+      closeExpanded();
+    }
   });
 
   // Support existing timeframe buttons in the dashboard.
@@ -1055,10 +1224,22 @@
       const label = button.textContent.trim().toUpperCase();
 
       if (TIMEFRAME_MAP[label]) {
-        changeTimeframe(label);
+        changeTimeframe(TIMEFRAME_MAP[label]);
       }
     });
   });
+
+  // Pair selectors in both chart views.
+  [
+    'tensofxChartPairSelect',
+    'tensofxExpandedPairSelect'
+  ].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', event => {
+      selectChartPair(event.target.value);
+    });
+  });
+
+  syncPairSelectors();
 
   // Detect instrument changes made by the Markets list.
   const titleObserver = new MutationObserver(() => {
@@ -1069,6 +1250,9 @@
       candles = [];
       endIndex = 0;
       visibleCount = 100;
+      verticalOffset = 0;
+      syncPairSelectors();
+
       annotations = annotations.filter(
         item => !item.symbol || item.symbol === currentSymbol
       );
@@ -1086,7 +1270,6 @@
   });
 
   // Expose a controlled interface for the future analysis engine.
-  // Example: window.TensoFxChart.setAnnotations([...verifiedAnnotations])
   window.TensoFxChart = {
     setAnnotations(items) {
       if (!Array.isArray(items)) {
@@ -1141,6 +1324,7 @@
   }
 
   updateTimeframeButtons();
+  syncPairSelectors();
 
   endIndex = candles.length;
   loadCandles();
