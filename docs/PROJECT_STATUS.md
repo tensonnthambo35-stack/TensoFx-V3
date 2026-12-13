@@ -1,192 +1,180 @@
-TensoFx V4 — Master Project Status
+# TensoFx V4 — Master Project Status
 
-Repository: "tensonnthambo35-stack/TensoFx-V3"
-Production branch: "main"
-Production Worker: "tensofx-v4"
+Repository: tensonnthambo35-stack/TensoFx-V3
+Production branch: main
+Backup branch: v3-foundation (preserve untouched)
+Production Worker: tensofx-v4
 Worker URL: https://tensofx-v4.tensonnthambo35.workers.dev
 Last checkpoint: 13 December 2026
 
-«This document is the single source of truth for TensoFx V4 development. Update it after every major milestone. Only mark features complete when verified by testing or direct inspection.»
+This document is the single source of truth for TensoFx V4 development. Update it after every major milestone. Only mark features complete when verified by testing or direct inspection.
 
 ---
 
-1. Project objective
+## 1. Project objective
 
-Build TensoFx V4 as a mobile-first Forex trading assistant for TemplerFX MT5.
+Build TensoFx V4 as a mobile-first Forex trading intelligence assistant for TemplerFX MT5.
 
 Core capabilities:
 
 - Live market data.
+- Historical candle data.
+- Advanced interactive charts.
 - Technical analysis.
-- Fundamental analysis.
+- Fundamental and economic-news analysis.
 - AI trading assistance.
-- Trading signals.
-- Paper trading.
-- Performance tracking.
-- Secure MT5 read-only connectivity.
+- Early setup alerts and confirmed trading signals.
+- Automated paper trading.
+- Trading journal and performance tracking.
+- Secure, read-only MT5 connectivity.
 
-TensoFx is an analytical assistant, not an autonomous live-trading system.
+TensoFx is currently an analytical and simulated-trading assistant. It must not place live trades.
 
-2. Infrastructure and architecture
+The technical analysis engine must determine market evidence using measurable rules. AI should explain verified findings, not invent market structure, signals or confirmations.
 
-Component| Current status
-GitHub repository| Established
-Production branch| "main"
-Cloudflare Worker V4| Deployed
-GitHub → Cloudflare automation| Working and user-confirmed
-Cloudflare KV| Configured and operational
-KV binding| "MARKET_DATA"
-Cloudflare D1| Configured
-Better Auth| Integrated
-API authentication| Configured
+---
 
-Production Worker: "tensofx-v4"
+## 2. Infrastructure and architecture
 
-Deployment configuration:
+### GitHub
 
-- Deploy command: "npx wrangler deploy"
-- Root directory: "/"
-- Production branch: "main"
+- Repository: `tensonnthambo35-stack/TensoFx-V3`
+- Production branch: `main`
+- Backup branch: `v3-foundation`
+- GitHub-to-Cloudflare deployment has been established and user-confirmed.
 
-Important infrastructure details:
+### Cloudflare
 
-KV namespace ID: "9fbfd8f5c9b24d4b841c5968c72cb579"
+- Production Worker: `tensofx-v4`
+- Worker URL: `https://tensofx-v4.tensonnthambo35.workers.dev`
+- KV namespace: `TENSOFX_MARKET_DATA`
+- KV binding: `MARKET_DATA`
+- D1 database: `tensofx-users`
+- D1 binding: `DB`
 
-Never expose API keys, passwords or secret values in GitHub files.
+### Database and authentication
 
-3. MT5 bridge
+- Better Auth is integrated.
+- D1 is configured.
+- API authentication is configured.
+- `TENSOFX_API_KEY` is stored as a Cloudflare secret.
+- Never expose API keys, passwords or secret values in GitHub files.
 
-Completed and verified
+### Deployment configuration
 
-- TemplerFX MT5 installed.
-- Demo account connected.
-- TensoFxBridge Expert Advisor created.
-- EA compiled with zero errors and zero warnings.
-- Four instruments configured:
+- Wrangler configuration: `wrangler.jsonc`
+- Assets directory: `./assets`
+- Worker-first routing: `/*`
+- Deployment command: `npx wrangler deploy`
+
+Do not modify working infrastructure unnecessarily.
+
+---
+
+## 3. MT5 bridge and market-data pipeline
+
+### Completed and verified
+
+- TemplerFX MT5 connection established.
+- `TensoFxBridge.mq5` version 2.00 compiled with zero errors and zero warnings.
+- MT5 WebRequest permissions configured.
+- API authentication configured.
+- Expert Advisor attached to an MT5 chart.
+- Successful communication with the Cloudflare Worker confirmed.
+- Successful responses included `status:saved` and candle-group information.
+- Historical OHLC candle uploads established.
+- The bridge is configured for four currency pairs:
+
   - EURUSD
   - GBPUSD
   - USDJPY
   - USDCHF
-- MT5 WebRequest permissions configured.
-- API authentication corrected.
-- Successful HTTP 200 response received.
-- Cloudflare accepted four price records.
-- MT5-to-Cloudflare market-data upload established.
 
-Important limitations
+### Timeframes
 
-The bridge currently transmits:
+- M5
+- M15
+- H1
+- H4
+- D1
 
-- Bid prices.
-- Ask prices.
-- Spread.
-- Digits.
-- Tick timestamps.
+### Historical data configuration
 
-Historical OHLC candle data has not yet been established.
+- 250 historical bars per configured timeframe.
+- EA timer configured for 5 seconds.
+- Candle data is transmitted to Cloudflare for storage and retrieval.
 
-Do not claim that candle-based indicators are operational until candle data is implemented and tested.
+### Worker market-data endpoints
 
-Remaining verification
+- `GET /api/health`
+- `GET /api/market-data`
+- `POST /api/market-data`
+- `GET /api/candles`
 
-- Verify automatic price updates after the Forex market reopens.
-- Confirm that the four instruments receive fresh broker prices.
-- Confirm that timestamps update correctly.
-- Confirm that the dashboard changes from STALE to LIVE when fresh data arrives.
-- Verify continuous MT5-to-Cloudflare-to-frontend data flow.
+The market-data POST endpoint is protected by `TENSOFX_API_KEY`.
 
-4. Authentication and database
+### Important safety rule
 
-Completed according to project records
+The EA is a read-only market-data sender.
 
-- Better Auth configured.
-- D1 database migration completed.
-- Four authentication tables created:
-  - "user"
-  - "session"
-  - "account"
-  - "verification"
-- "/api/auth/get-session" tested and returned "null" without an authenticated session.
-- Temporary migration endpoint removed.
-- Migration secret removed.
+Keep MT5 Algo Trading OFF. TensoFx must not place live orders through this bridge.
 
-Remaining verification
+---
 
-- Registration testing.
-- Login testing.
-- Logout testing.
-- Session persistence testing.
-- Confirm authentication remains functional after deployments.
+## 4. Database and authentication
 
-Do not recreate completed migrations or temporary migration endpoints without checking the existing implementation.
+### Existing database components
 
-5. Frontend development
+Better Auth tables:
 
-Completed and verified
+- `user`
+- `session`
+- `account`
+- `verification`
 
-- Original frontend foundation established.
-- Six-section navigation implemented:
-  - Home
-  - Markets
-  - Analyst
-  - Signals
-  - Paper
-  - Profile
-- User preferences and watchlist functionality implemented.
-- MT5 API polling implemented in "assets/app.js".
-- Connection states implemented:
-  - Checking
-  - Live
-  - Stale
-  - Offline
-- Bid/ask price rendering implemented.
-- Profile connection diagnostics updated dynamically.
-- Home saved-market-prices panel implemented.
-- Home dashboard displays the last available market snapshot.
-- Saved prices remain visible when the live connection is interrupted.
-- LIVE and STALE status distinction implemented.
-- Price age and last-upload information displayed.
-- Empty-state handling implemented when no snapshot exists.
-- Responsive styling for the Home price panel implemented.
-- Frontend changes committed to "main".
-- User tested the production dashboard and confirmed that saved prices are retained while the market is closed.
+Market-data tables:
 
-Current market-data behaviour
+- `market_latest_prices`
+- `market_candles`
 
-LIVE
+Paper-trading tables:
 
-- Indicates that recent market data is being received and the latest tick is fresh.
+- `paper_accounts`
+- `paper_signals`
+- `paper_trades`
+- `paper_notifications`
 
-STALE
+### Important database rules
 
-- Indicates that previously received prices remain available, but the data is no longer sufficiently fresh to be treated as live.
+- Do not modify Better Auth tables unnecessarily.
+- Inspect existing schemas before any migration.
+- Use additive migrations wherever possible.
+- Do not recreate existing tables or migrations without checking their current state.
+- Preserve existing user accounts and authentication functionality.
 
-OFFLINE / NO DATA
+### Authentication status
 
-- Indicates that no usable saved market snapshot is currently available or the service is unavailable.
+Better Auth integration is present.
 
-Stale prices must remain reference-only. They must not be treated as current trading prices or used to generate verified trading setups.
+Remaining verification:
 
-Remaining frontend verification
+- Registration.
+- Login.
+- Logout.
+- Session persistence.
+- Authentication after deployments.
 
-- Verify fresh automatic price updates after market reopening.
-- Verify LIVE/STALE transitions.
-- Verify offline handling.
-- Verify all six navigation sections in production.
-- Confirm the latest production deployment remains functional.
+---
 
-6. UI and product blueprint
+## 5. Frontend and chart development
 
-Primary design reference: "App preview.pdf"
+### Frontend
 
-Design identity:
+The mobile-first TensoFx V4 interface is established.
 
-- Dark navy/black background.
-- Muted gold accent.
-- White text.
-- Mobile-first responsive layout.
+Primary frontend files are located in `assets/`.
 
-Preserve the six-item navigation:
+The interface has six main navigation sections:
 
 1. Home
 2. Markets
@@ -195,141 +183,355 @@ Preserve the six-item navigation:
 5. Paper
 6. Profile
 
-Approved features
+The frontend includes market-data integration and connection-state handling.
 
-Home
+### Advanced chart engine
+
+File: `assets/chart-engine.js`
+
+The advanced chart foundation has been implemented and the user confirmed that the chart is working as expected.
+
+Completed chart capabilities include:
+
+- Currency-pair selection.
+- M5, M15, H1, H4 and D1 timeframes.
+- Historical candle rendering.
+- Horizontal panning.
+- Vertical panning.
+- Zooming.
+- Expanded chart view.
+- Annotation rendering.
+
+Chart annotations must be based on structured evidence from the analysis engine. Never fabricate annotations or display unverified trading signals.
+
+### Paper trading frontend
+
+File: `assets/paper-engine.js`
+
+The frontend paper-trading settings and interface exist.
+
+However, the frontend paper engine is not yet fully integrated with persistent backend account and trade records.
+
+Automated signal-to-paper-trade execution, realistic simulated execution, position management and performance reporting remain outstanding.
+
+---
+
+## 6. Product blueprint and design requirements
+
+Primary visual reference: `App preview.pdf`
+
+Other foundational trading references:
+
+- `the-candlestick-trading-bible-(KohanFx.com).pdf`
+- `SMC_BY_MPHO.pdf`
+- `The ICT Bible V1 - By Ali Khan-1.pdf`
+- `Trendline strategy.pdf`
+
+These documents must be consulted when implementing their respective trading methodologies. Preserve their actual terminology and rules. Clearly distinguish source-derived rules from engineering decisions.
+
+### Design identity
+
+- Dark navy/black background.
+- Muted gold accents.
+- White text.
+- Mobile-first responsive interface.
+
+### Home
 
 - Market sentiment.
 - Market movers.
 - Best opportunities.
 - MT5 connection status.
-- Saved market prices and last-known snapshot.
+- Market-data freshness.
 
-Markets
+### Markets
 
 - Currency pairs.
 - Watchlists.
 - Live prices.
-- Charts.
-- Scanners.
+- Advanced charts.
+- Market scanners.
 - Spread monitoring.
 
-Analyst
+### Analyst
 
 - Conversational AI assistant.
 - Technical analysis.
 - Fundamental analysis.
 - Trading methodology explanations.
+- Evidence-based market commentary.
 
-Signals
+### Signals
 
+- Early setup alerts.
+- Confirmed signals.
 - Entry zone.
 - Stop loss.
 - Take profit.
 - Risk/reward ratio.
 - Timeframe.
 - Signal expiry.
+- Invalidation conditions.
 
-Paper trading
+### Paper trading
 
-- Virtual balance.
+- Configurable virtual balance.
 - Equity.
 - Margin.
-- Profit/loss.
+- Simulated profit/loss.
 - Simulated spread, slippage and commissions.
-- 48-hour automatic position closure.
+- Position management.
+- Automatic closure according to configured rules.
+- Trade history.
 
-Profile
+### Profile
 
 - MT5 connection diagnostics.
 - Broker information.
-- Preferences.
+- User preferences.
 - Risk settings.
 
-Technical analysis additions
-
-- EMA 20, 50 and 200.
-- BOS.
-- CHoCH.
-- CRT.
-- Support and resistance.
-- Trendlines.
-
-Fundamental analysis additions
-
-- Economic calendar.
-- News analysis.
-- Currency impact classification.
-- Fundamental AI briefs.
-
-Performance centre
+### Performance centre
 
 - Trading journal.
 - Win rate.
 - Profit factor.
-- Drawdown.
+- Average R.
+- Expectancy.
+- Maximum drawdown.
 - Exposure.
+- Strategy and timeframe performance.
 
-7. Outstanding development tasks
+### Fundamental analysis
 
-Immediate priorities
+- Economic calendar.
+- Financial news.
+- Currency impact classification.
+- Bullish/bearish/neutral news interpretation.
+- Fundamental AI briefs.
 
-1. Complete end-to-end live-market validation after market reopening.
-2. Confirm automatic MT5 price updates on the production dashboard.
-3. Verify LIVE/STALE transitions using fresh and old price data.
-4. Complete authentication testing.
-5. Verify all six frontend sections.
+---
 
-Further development
+## 7. Trading analysis architecture
 
-6. Historical candle integration.
-7. Chart workspace.
-8. EMA and market structure analysis.
-9. CRT implementation.
-10. Economic calendar integration.
-11. News and fundamental analysis.
-12. AI technical analysis engine.
-13. Signal generation and validation.
-14. Paper trading engine.
-15. Trading journal and performance centre.
-16. PWA installation and mobile optimisation.
+Current next development stage: Phase 2 — Technical Analysis and Strategy Modules.
 
-8. Security and development rules
+The analysis engine must be deterministic, structured and testable.
 
-- Never expose secrets or passwords.
-- Keep API credentials in Cloudflare secrets and protected local configuration.
-- Never modify working backend code unnecessarily.
-- Inspect existing files before replacing them.
+### Phase 2: Technical analysis
+
+First establish a consistent analysis-result schema containing:
+
+- Symbol.
+- Timeframe.
+- Analysis timestamp.
+- Market-data freshness.
+- Market context.
+- Evidence.
+- Directional bias.
+- Invalidation conditions.
+- Confidence or evidence quality.
+
+Then implement the analysis components in independently testable modules:
+
+1. Market trend and swing structure.
+2. BOS and CHoCH.
+3. Support and resistance.
+4. Volatility.
+5. Trading sessions.
+6. Candlestick patterns.
+7. Smart Money Concepts (SMC).
+8. ICT concepts.
+9. Trendline strategy.
+10. CRT.
+
+The uploaded reference documents must guide the implementation of the respective methodologies.
+
+### Phase 3: Confluence and validation
+
+- Evaluate the quality of evidence.
+- Detect conflicting evidence.
+- Evaluate market location.
+- Check data freshness.
+- Define invalidation.
+- Evaluate risk/reward.
+- Avoid counting correlated concepts as independent confirmations.
+
+Weak or conflicting evidence must produce WAIT rather than a forced signal.
+
+### Phase 4: AI analyst
+
+AI should explain the analysis engine's verified findings.
+
+It must:
+
+- Explain market structure.
+- Explain why a setup qualifies or fails.
+- Identify missing confirmations.
+- Explain invalidation.
+- Provide educational feedback.
+
+AI must not invent technical evidence or override the deterministic analysis engine.
+
+### Phase 5: Signals and alerts
+
+Support:
+
+- Early setup alerts.
+- Confirmed signals.
+- Signal invalidation.
+- Signal expiry.
+- Entry, stop-loss and take-profit levels.
+
+Early setup alerts must remain distinct from confirmed signals.
+
+### Phase 6: Automated paper trading
+
+Only qualifying confirmed signals may automatically open simulated trades.
+
+Early setup alerts must not automatically open paper trades.
+
+Implement realistic execution assumptions, position management and persistent trade records.
+
+### Phase 7: Notifications
+
+- In-app notifications.
+- Mobile notifications where technically feasible.
+- Signal updates.
+- Invalidation alerts.
+- Paper-trade events.
+
+### Phase 8: Performance evaluation
+
+Measure:
+
+- Win rate.
+- Profit factor.
+- Expectancy.
+- Average R.
+- Maximum drawdown.
+- Trading costs.
+- Strategy performance.
+- Pair performance.
+- Timeframe performance.
+- Out-of-sample results.
+
+No strategy should be described as profitable or reliable without adequate testing.
+
+---
+
+## 8. User preferences and operating constraints
+
+- Platform: Mobile-first web application.
+- Broker: TemplerFX.
+- Trading platform: MT5.
+- Trading styles: Scalping and intraday.
+- Main instruments: EURUSD, GBPUSD, USDJPY and USDCHF.
+- Early setup alerts are required.
+- Confirmed signals are required.
+- Qualifying confirmed signals should be paper-traded automatically.
+- Virtual balance should be configurable.
+- CRT must be included.
+- Economic news should be analysed for likely currency impact.
+- No live trade execution at this development stage.
+
+Do not encode personal risk rules or position-sizing preferences without explicit confirmation.
+
+---
+
+## 9. Security and development rules
+
+- Never expose API keys, passwords or secret values.
+- Keep credentials in protected Cloudflare secrets.
+- Keep the `v3-foundation` backup branch untouched.
 - Preserve working features when adding new ones.
+- Inspect existing source files before replacing them.
+- Fetch the latest complete source before preparing a replacement.
+- Do not provide partial code patches when a complete replacement is required.
+- Make controlled changes and test them.
 - Avoid unnecessary paid Agent Runner usage.
-- Prefer automated GitHub-to-Cloudflare deployments.
-- Test changes before declaring them complete.
-- Update this document after every major milestone.
-- Make controlled changes one file at a time.
-- Verify committed files before proceeding to the next development task.
+- Prefer the established GitHub-to-Cloudflare deployment workflow.
+- Do not claim deployment success without verification.
+- Do not introduce live trading execution.
+- Update this document after every major verified milestone.
 
-9. New conversation handover protocol
+---
+
+## 10. New conversation handover protocol
 
 Whenever development continues in a new conversation:
 
-1. Read this document first.
+1. Read `docs/PROJECT_STATUS.md` from the repository's `main` branch.
 2. Inspect the latest GitHub commit.
-3. Check the latest Cloudflare deployment.
+3. Check the current production deployment when necessary.
 4. Identify the exact next unfinished task.
-5. Never repeat completed work without a reason.
-6. Never modify production resources based on assumptions.
-7. Update this document when a milestone is verified.
+5. Inspect relevant existing source files before changing them.
+6. Consult the uploaded foundational documents when implementing their trading methodologies.
+7. Preserve completed functionality.
+8. Do not restart the project or repeat completed work without a technical reason.
+9. Update this document after each major verified milestone.
 
-10. Current next development objective
+### File-editing workflow
 
-Milestone: Live Market Validation
+For every source-file replacement:
 
-The MT5-to-Cloudflare-to-frontend market-data pipeline has been established. The Home dashboard successfully retains the last received prices and distinguishes stale data from live data.
+1. Fetch the latest complete file from GitHub.
+2. Inspect the entire file.
+3. Prepare a complete replacement.
+4. Preserve existing working functionality.
+5. Provide the exact filename and commit message.
+6. The user replaces the entire file and commits manually.
+7. Verify the resulting commit before continuing.
 
-The next objective is to validate automatic fresh-price updates when the Forex market reopens.
+---
 
-After this milestone passes, proceed with historical candle integration and the technical analysis engine.
+## 11. Current project checkpoint
 
-Do not restart the project.
+### Completed milestones
 
-Continue developing the existing TensoFx V4 implementation while preserving the established design, infrastructure and working features.
+- TensoFx V4 foundation established.
+- Cloudflare Worker deployed.
+- KV and D1 configured.
+- Better Auth integration established.
+- MT5 read-only bridge implemented.
+- Historical OHLC candle transmission established.
+- Market-data endpoints implemented.
+- Four currency pairs configured.
+- Five chart timeframes configured.
+- Advanced chart foundation completed.
+- Chart interaction and rendering confirmed by the user.
+- Paper-trading frontend foundation established.
+- Paper-trading backend tables and endpoints established.
+
+### Outstanding work
+
+- Complete authentication testing.
+- Complete live-market freshness validation.
+- Verify all six frontend sections in production.
+- Build the deterministic technical analysis engine.
+- Implement and test the individual trading methodology modules.
+- Integrate structured analysis evidence with chart annotations.
+- Build signal validation and confluence.
+- Integrate the AI analyst.
+- Complete persistent paper-trading integration.
+- Implement notifications.
+- Build the performance centre.
+- Complete PWA installation and mobile optimisation.
+
+---
+
+## 12. Immediate next development objective
+
+**PHASE 2 — TECHNICAL ANALYSIS AND STRATEGY MODULES**
+
+The chart foundation and historical candle pipeline are established. The next task is not to rebuild the chart or restart the infrastructure.
+
+Begin by inspecting the current chart engine, market-data structures, candle API and uploaded trading reference documents.
+
+Then define the analysis-result schema and build the deterministic technical analysis foundation.
+
+Develop each methodology as an independently testable module before combining evidence into signal validation.
+
+The objective is a reliable, explainable analysis engine that can identify valid setups and confidently return WAIT when evidence is insufficient.
+
+Continue developing the existing TensoFx V4 implementation.
