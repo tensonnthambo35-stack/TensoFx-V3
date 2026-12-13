@@ -2,21 +2,20 @@
 /*
  * TensoFX V4 — Analysis Controller
  * Phase 2.2: Chart-to-Analysis and Analyst UI Integration
- * Version: 1.1.0
+ * Version: 1.2.0
  *
  * Responsibilities:
- * - Receive verified candle updates from chart-engine.js.
- * - Send candle data to TensoFxAnalysis.
- * - Store the latest structured analysis result.
- * - Display analysis results in the Analyst interface.
- * - Publish analysis updates for other application components.
+ * - Receive candle updates from chart-engine.js.
+ * - Send validated data to TensoFxAnalysis.
+ * - Store and publish structured analysis.
+ * - Render readable results in the Analyst interface.
+ * - Display real candle and Worker receipt ages.
  *
  * Safety:
  * - Never invent market data or evidence.
- * - Never create trading signals.
- * - Preserve WAIT when evidence is insufficient.
- * - Clearly distinguish stale data from fresh data.
- * - Isolate analysis errors from the chart engine.
+ * - Never manufacture BUY or SELL signals.
+ * - WAIT remains the default when evidence is insufficient.
+ * - Never describe historical data as live data.
  */
 
 (() => {
@@ -29,7 +28,7 @@
     return;
   }
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
 
   let processedUpdates = 0;
   let failedUpdates = 0;
@@ -39,49 +38,94 @@
     return document.querySelector(selector);
   }
 
-  function formatAge(seconds) {
+  function formatAgeFromTimestamp(timestamp) {
     if (
-      typeof seconds !== 'number' ||
-      !Number.isFinite(seconds) ||
-      seconds < 0
+      typeof timestamp !== 'string' ||
+      !timestamp.trim()
     ) {
-      return 'Unknown';
+      return 'Unavailable';
     }
 
-    if (seconds < 60) {
-      return `${Math.floor(seconds)} seconds`;
+    const parsed = Date.parse(timestamp);
+
+    if (!Number.isFinite(parsed)) {
+      return 'Unavailable';
     }
 
-    if (seconds < 3600) {
-      return `${Math.floor(seconds / 60)} minutes`;
+    const ageSeconds = Math.floor(
+      (Date.now() - parsed) / 1000
+    );
+
+    if (ageSeconds < -60) {
+      return 'Timestamp is in the future';
     }
 
-    if (seconds < 86400) {
-      return `${Math.floor(seconds / 3600)} hours`;
+    const age = Math.max(0, ageSeconds);
+
+    if (age < 60) {
+      return `${age} seconds ago`;
     }
 
-    return `${Math.floor(seconds / 86400)} days`;
+    if (age < 3600) {
+      return `${Math.floor(age / 60)} minutes ago`;
+    }
+
+    if (age < 86400) {
+      const hours = Math.floor(age / 3600);
+      const minutes = Math.floor((age % 3600) / 60);
+
+      return minutes
+        ? `${hours} hours ${minutes} minutes ago`
+        : `${hours} hours ago`;
+    }
+
+    const days = Math.floor(age / 86400);
+    const hours = Math.floor((age % 86400) / 3600);
+
+    return hours
+      ? `${days} days ${hours} hours ago`
+      : `${days} days ago`;
   }
 
   function formatDate(value) {
-    if (!value || typeof value !== 'string') {
-      return 'Unknown';
+    if (
+      typeof value !== 'string' ||
+      !value.trim()
+    ) {
+      return 'Unavailable';
     }
 
     const date = new Date(value);
 
     if (!Number.isFinite(date.getTime())) {
-      return 'Unknown';
+      return 'Unavailable';
     }
 
     return date.toLocaleString();
+  }
+
+  function getBridgeStatus() {
+    const pill = getElement('#connectionPill');
+
+    if (!pill) {
+      return 'Not reported';
+    }
+
+    const label = pill.querySelector('span');
+
+    return label
+      ? label.textContent.trim()
+      : pill.textContent.trim();
   }
 
   function getDataStatus(result) {
     const freshness = result.data?.freshness || 'UNKNOWN';
     const marketStatus = result.market?.status || 'UNKNOWN';
 
-    if (marketStatus === 'CLOSED' || freshness === 'MARKET_CLOSED') {
+    if (
+      marketStatus === 'CLOSED' ||
+      freshness === 'MARKET_CLOSED'
+    ) {
       return 'MARKET CLOSED';
     }
 
@@ -96,6 +140,27 @@
     return 'UNVERIFIED DATA';
   }
 
+  function getWarningMessages(warnings) {
+    if (!Array.isArray(warnings)) {
+      return [];
+    }
+
+    return warnings.map(warning => {
+      if (typeof warning === 'string') {
+        return warning;
+      }
+
+      if (
+        warning &&
+        typeof warning.message === 'string'
+      ) {
+        return warning.message;
+      }
+
+      return null;
+    }).filter(Boolean);
+  }
+
   function buildAnalysisMessage(result) {
     const data = result.data || {};
     const market = result.market || {};
@@ -103,92 +168,160 @@
     const modules = result.modules || {};
 
     const status = getDataStatus(result);
-    const sessions = Array.isArray(market.active_sessions)
+
+    const activeSessions = Array.isArray(
+      market.active_sessions
+    )
       ? market.active_sessions.join(', ')
       : '';
 
-    const evidenceCount = Array.isArray(result.evidence)
-      ? result.evidence.length
-      : 0;
+    const evidence = Array.isArray(result.evidence)
+      ? result.evidence
+      : [];
 
-    const registeredCount = Array.isArray(modules.registered)
-      ? modules.registered.length
-      : 0;
+    const registered = Array.isArray(modules.registered)
+      ? modules.registered
+      : [];
 
-    const executedCount = Array.isArray(modules.executed)
-      ? modules.executed.length
-      : 0;
+    const executed = Array.isArray(modules.executed)
+      ? modules.executed
+      : [];
+
+    const bridgeStatus = getBridgeStatus();
 
     const lines = [
-      `TENSOFX ANALYSIS — ${result.symbol} ${result.timeframe}`,
+      'TENSOFX MARKET ANALYSIS',
+      '--------------------------------',
+      `Instrument: ${result.symbol || 'Unknown'}`,
+      `Timeframe: ${result.timeframe || 'Unknown'}`,
       '',
-      `DATA STATUS: ${status}`,
-      `Market: ${market.status || 'UNKNOWN'}`,
-      `Session: ${market.session_label || 'UNKNOWN'}`,
-      `Active sessions: ${sessions || 'None verified'}`,
+      'MARKET AND DATA STATUS',
+      '--------------------------------',
+      `MT5 connection: ${bridgeStatus}`,
+      `Market status: ${market.status || 'UNKNOWN'}`,
+      `Market session: ${market.session_label || 'UNKNOWN'}`,
+      `Active sessions: ${activeSessions || 'None'}`,
+      `Data status: ${status}`,
       '',
+      'LATEST MARKET DATA',
+      '--------------------------------',
+      `Candles analysed: ${data.candle_count ?? 0}`,
+      `Latest candle: ${formatDate(data.last_candle_at)}`,
+      `Latest candle age: ${formatAgeFromTimestamp(data.last_candle_at)}`,
+      `Last Worker receipt: ${formatDate(data.received_at)}`,
+      `Worker receipt age: ${formatAgeFromTimestamp(data.received_at)}`,
+      '',
+      'ANALYSIS RESULT',
+      '--------------------------------',
       `Directional bias: ${result.bias || 'NEUTRAL'}`,
       `Decision: ${result.decision || 'WAIT'}`,
       `Evidence quality: ${result.evidence_quality || 'INSUFFICIENT'}`,
       '',
-      'MARKET CONTEXT',
+      'TECHNICAL MARKET CONTEXT',
+      '--------------------------------',
       `Trend: ${context.trend || 'UNASSESSED'}`,
-      `Structure: ${context.structure || 'UNASSESSED'}`,
+      `Market structure: ${context.structure || 'UNASSESSED'}`,
       `Volatility: ${context.volatility || 'UNASSESSED'}`,
       `Session context: ${context.session || 'UNASSESSED'}`,
       '',
-      'DATA DETAILS',
-      `Candles analysed: ${data.candle_count ?? 0}`,
-      `Latest candle: ${formatDate(data.last_candle_at)}`,
-      `Latest candle age: ${formatAge(data.candle_age_seconds)}`,
-      `Worker receipt age: ${formatAge(data.receipt_age_seconds)}`,
-      '',
       'ANALYSIS MODULES',
-      `Registered: ${registeredCount}`,
-      `Executed: ${executedCount}`,
-      `Verified evidence items: ${evidenceCount}`
+      '--------------------------------',
+      `Registered modules: ${registered.length}`,
+      `Executed modules: ${executed.length}`,
+      `Verified evidence items: ${evidence.length}`
     ];
+
+    if (evidence.length > 0) {
+      lines.push('', 'IDENTIFIED EVIDENCE', '--------------------------------');
+
+      evidence.forEach((item, index) => {
+        lines.push(
+          `${index + 1}. ${item.code || 'Evidence'}`,
+          `   Direction: ${item.direction || 'UNASSESSED'}`,
+          `   Strength: ${item.strength || 'UNASSESSED'}`,
+          `   Finding: ${item.description || 'No description supplied.'}`
+        );
+      });
+    }
 
     if (market.status === 'CLOSED') {
       lines.push(
         '',
-        'The Forex market is closed. Historical candle analysis may be displayed, but this is not a live trading confirmation.'
-      );
-    } else if (status === 'STALE DATA') {
-      lines.push(
-        '',
-        'The latest candle data is too old for current market decisions. WAIT.'
-      );
-    } else if (status !== 'FRESH DATA') {
-      lines.push(
-        '',
-        'Data freshness has not been verified. WAIT.'
+        'MARKET NOTICE',
+        '--------------------------------',
+        'The configured weekly Forex market session is closed. Historical candle analysis is available, but this is not live market confirmation.'
       );
     }
 
-    if (registeredCount === 0) {
+    if (status === 'STALE DATA') {
       lines.push(
         '',
-        'Technical strategy modules have not yet been registered. Directional bias remains NEUTRAL and the decision remains WAIT.'
+        'DATA WARNING',
+        '--------------------------------',
+        'The latest candle data is too old for current trading decisions. WAIT.'
+      );
+    } else if (
+      status === 'UNVERIFIED DATA' &&
+      market.status !== 'CLOSED'
+    ) {
+      lines.push(
+        '',
+        'DATA WARNING',
+        '--------------------------------',
+        'Data freshness could not be verified. WAIT.'
       );
     }
 
-    if (Array.isArray(result.warnings) && result.warnings.length) {
-      lines.push('', 'WARNINGS');
+    if (bridgeStatus.includes('DISCONNECTED')) {
+      lines.push(
+        '',
+        'CONNECTION WARNING',
+        '--------------------------------',
+        'MT5 is disconnected. Historical chart data must not be treated as a live feed.'
+      );
+    }
 
-      result.warnings.forEach(warning => {
-        if (typeof warning === 'string') {
-          lines.push(`- ${warning}`);
-        } else if (warning && warning.message) {
-          lines.push(`- ${warning.message}`);
-        }
+    if (registered.length === 0) {
+      lines.push(
+        '',
+        'SETUP ASSESSMENT',
+        '--------------------------------',
+        'NO SETUP IDENTIFIED.',
+        'Technical strategy modules have not yet been registered. No BUY or SELL opportunity will be manufactured.',
+        'Current decision: WAIT.'
+      );
+    } else if (evidence.length === 0) {
+      lines.push(
+        '',
+        'SETUP ASSESSMENT',
+        '--------------------------------',
+        'NO CONFIRMED SETUP IDENTIFIED.',
+        'The registered modules have not supplied sufficient evidence for a trade.',
+        'Current decision: WAIT.'
+      );
+    }
+
+    const warningMessages = getWarningMessages(
+      result.warnings
+    );
+
+    if (warningMessages.length > 0) {
+      lines.push(
+        '',
+        'ENGINE WARNINGS',
+        '--------------------------------'
+      );
+
+      warningMessages.forEach(message => {
+        lines.push(`- ${message}`);
       });
     }
 
     lines.push(
       '',
+      '--------------------------------',
       `Analysis generated: ${formatDate(result.generated_at)}`,
-      'TensoFx provides analytical assistance only. No live trades are executed.'
+      'TensoFx is an analytical assistant. It does not execute live trades.'
     );
 
     return lines.join('\n');
@@ -196,7 +329,9 @@
 
   function renderAnalysis(result) {
     const response = getElement('#analystResponse');
+
     const analystCard = getElement('.analyst-card');
+
     const statusTag = analystCard
       ? analystCard.querySelector('.tag')
       : null;
@@ -210,8 +345,13 @@
 
     response.textContent = buildAnalysisMessage(result);
 
-    // Protect the analysis display from the legacy
-    // connection-status placeholder in app.js.
+    // Preserve the report's line breaks on mobile and desktop.
+    response.style.whiteSpace = 'pre-wrap';
+    response.style.overflowWrap = 'anywhere';
+    response.style.lineHeight = '1.65';
+
+    // Prevent the legacy connection placeholder from
+    // overwriting the structured analysis report.
     response.dataset.userResponse = 'true';
 
     if (statusTag) {
@@ -312,9 +452,7 @@
           timeframe: result.timeframe,
           decision: result.decision,
           bias: result.bias,
-          freshness: result.data
-            ? result.data.freshness
-            : 'UNKNOWN'
+          freshness: result.data?.freshness
         }
       );
 
