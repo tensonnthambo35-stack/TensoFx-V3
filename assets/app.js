@@ -7,6 +7,7 @@ const SESSION_URL = '/api/auth/get-session';
 const POLL_INTERVAL = 15000;
 const CONNECTION_TIMEOUT = 180000;
 const LIVE_TICK_AGE = 300;
+const SNAPSHOT_STORAGE_KEY = 'tensofx.lastMarketSnapshot.v1';
 
 const pairs = [
   {symbol:'EURUSD',name:'Euro / US Dollar',type:'forex'},
@@ -138,6 +139,42 @@ function formatAge(seconds) {
   if (seconds < 3600) return Math.floor(seconds / 60) + ' min ago';
   if (seconds < 86400) return Math.floor(seconds / 3600) + ' hr ago';
   return Math.floor(seconds / 86400) + ' days ago';
+}
+
+// Save only successfully validated market snapshots.
+function saveMarketSnapshot(data) {
+  try {
+    localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(data));
+  } catch (error) {
+    console.warn('TensoFX could not save the market snapshot:', error);
+  }
+}
+
+// Restore the last valid snapshot saved on this device.
+// Cached prices are always treated as stale until a fresh API response arrives.
+function restoreCachedMarketSnapshot() {
+  try {
+    const saved = localStorage.getItem(SNAPSHOT_STORAGE_KEY);
+    if (!saved) return false;
+
+    const data = JSON.parse(saved);
+
+    if (!data || !Array.isArray(data.prices) || !data.received_at) {
+      return false;
+    }
+
+    const restored = updateMarketData(data, 'cache');
+
+    if (restored) {
+      console.info('TensoFX restored the last saved market snapshot.');
+      return true;
+    }
+
+    return false;
+  } catch (error) {
+    console.warn('TensoFX could not restore the saved market snapshot:', error);
+    return false;
+  }
 }
 
 function renderMarkets() {
@@ -342,29 +379,40 @@ function updateHomeMarketInfo() {
   }
 }
 
-function updateMarketData(data) {
+// Validate incoming data before replacing the last known valid prices.
+function updateMarketData(data, source = 'api') {
   if (!data || !Array.isArray(data.prices)) {
-    latestPrices = {};
-    renderMarkets();
-    setConnectionDisplay('offline', 'The API response did not contain valid price records.');
-    return;
+    if (Object.keys(latestPrices).length > 0) {
+      renderMarkets();
+      setConnectionDisplay('stale', 'The latest API response was invalid. Your last saved prices remain visible for reference only.');
+    } else {
+      setConnectionDisplay('offline', 'The API response did not contain valid price records and no saved snapshot exists.');
+    }
+    return false;
   }
 
   const receivedTime = Date.parse(data.received_at);
+
   if (!Number.isFinite(receivedTime)) {
-    latestPrices = {};
-    renderMarkets();
-    setConnectionDisplay('offline', 'The MT5 data timestamp is invalid.');
-    return;
+    if (Object.keys(latestPrices).length > 0) {
+      renderMarkets();
+      setConnectionDisplay('stale', 'The latest MT5 timestamp is invalid. Your last saved prices remain visible for reference only.');
+    } else {
+      setConnectionDisplay('offline', 'The MT5 data timestamp is invalid and no saved snapshot exists.');
+    }
+    return false;
   }
 
   const receivedAge = (Date.now() - receivedTime) / 1000;
 
   if (receivedAge < -60) {
-    latestPrices = {};
-    renderMarkets();
-    setConnectionDisplay('offline', 'The MT5 upload timestamp is unexpectedly in the future.');
-    return;
+    if (Object.keys(latestPrices).length > 0) {
+      renderMarkets();
+      setConnectionDisplay('stale', 'The latest MT5 upload timestamp is unexpectedly in the future. Your previous saved prices remain visible.');
+    } else {
+      setConnectionDisplay('offline', 'The MT5 upload timestamp is unexpectedly in the future.');
+    }
+    return false;
   }
 
   const validPrices = {};
@@ -383,10 +431,13 @@ function updateMarketData(data) {
   });
 
   if (Object.keys(validPrices).length === 0) {
-    latestPrices = {};
-    renderMarkets();
-    setConnectionDisplay('offline', 'The saved snapshot contains no valid price records.');
-    return;
+    if (Object.keys(latestPrices).length > 0) {
+      renderMarkets();
+      setConnectionDisplay('stale', 'The latest snapshot contained no valid prices. Your previous saved prices remain visible for reference only.');
+    } else {
+      setConnectionDisplay('offline', 'The saved snapshot contains no valid price records.');
+    }
+    return false;
   }
 
   latestPrices = validPrices;
@@ -398,26 +449,37 @@ function updateMarketData(data) {
 
   lastTickTime = tickTimes.length ? Math.max(...tickTimes) : null;
 
-  const tickAge = lastTickTime
-    ? (Date.now() / 1000) - lastTickTime
-    : Infinity;
-
   renderMarkets();
 
+  // A locally restored snapshot is never considered live.
+  if (source === 'cache') {
+    const age = (Date.now() - Date.parse(lastReceivedAt)) / 1000;
+
+    setConnectionDisplay(
+      'stale',
+      'Showing the last market snapshot saved on this device. Upload age: ' +
+        formatAge(age) +
+        '. These prices are for reference only and cannot validate trade setups.'
+    );
+
+    return true;
+  }
+
+  // Save the latest validated snapshot for future offline use.
+  saveMarketSnapshot(data);
+
   // An old upload means the bridge has not sent a recent snapshot.
-  // Keep the last valid prices visible, but explicitly mark them stale.
   if (receivedAge > CONNECTION_TIMEOUT) {
     setConnectionDisplay(
       'stale',
       'No recent MT5 upload has arrived. The last saved prices are displayed for reference only and must not be used for current trade setups. Last upload: ' +
         formatAge(receivedAge) + '.'
     );
-    return;
+    return true;
   }
 
   // A recent upload does not guarantee a fresh market tick.
-  // This commonly occurs when the market is closed or the terminal has old quotes.
-  if (tickAge >= -60 && tickAge <= LIVE_TICK_AGE) {
+  if (tickAgeIsFresh(lastTickTime)) {
     setConnectionDisplay('live', 'Recent MT5 uploads and fresh market ticks are available.');
   } else {
     setConnectionDisplay(
@@ -425,6 +487,15 @@ function updateMarketData(data) {
       'The MT5 service has uploaded a snapshot, but its latest market tick is old or unavailable. The saved prices are for reference only.'
     );
   }
+
+  return true;
+}
+
+function tickAgeIsFresh(tickTime) {
+  if (!tickTime) return false;
+
+  const tickAge = (Date.now() / 1000) - tickTime;
+  return tickAge >= -60 && tickAge <= LIVE_TICK_AGE;
 }
 
 async function checkMT5Connection() {
@@ -441,21 +512,46 @@ async function checkMT5Connection() {
     const result = await response.json();
 
     if (result.status === 'received' && result.data) {
-      updateMarketData(result.data);
+      updateMarketData(result.data, 'api');
     } else if (result.status === 'waiting') {
-      latestPrices = {};
-      lastReceivedAt = null;
-      lastTickTime = null;
-      renderMarkets();
-      setConnectionDisplay('offline', 'The API is online but has not received an MT5 market-data snapshot.');
+      if (Object.keys(latestPrices).length > 0) {
+        renderMarkets();
+        setConnectionDisplay(
+          'stale',
+          'The API is online but has no current snapshot. Your last saved prices remain visible for reference only.'
+        );
+      } else {
+        setConnectionDisplay(
+          'offline',
+          'The API is online but has not received an MT5 market-data snapshot.'
+        );
+      }
     } else {
-      latestPrices = {};
-      renderMarkets();
-      setConnectionDisplay('offline', 'The API returned an unexpected response.');
+      if (Object.keys(latestPrices).length > 0) {
+        renderMarkets();
+        setConnectionDisplay(
+          'stale',
+          'The API returned an unexpected response. Your last saved prices remain visible for reference only.'
+        );
+      } else {
+        setConnectionDisplay('offline', 'The API returned an unexpected response.');
+      }
     }
   } catch (error) {
     console.error('TensoFX MT5 connection check failed:', error);
-    setConnectionDisplay('offline', 'Cannot reach the TensoFX market-data service. Check your internet connection.');
+
+    if (Object.keys(latestPrices).length > 0) {
+      renderMarkets();
+      setConnectionDisplay(
+        'stale',
+        'Cannot reach the TensoFX market-data service. Your last saved prices remain visible for reference only. Check your internet connection.'
+      );
+    } else {
+      setConnectionDisplay(
+        'offline',
+        'Cannot reach the TensoFX market-data service and no saved market snapshot exists. Check your internet connection.'
+      );
+    }
   }
 }
 
@@ -580,7 +676,13 @@ if (['home','markets','analyst','signals','paper','profile'].includes(hash)) {
   navigate(hash);
 }
 
-setConnectionDisplay('checking', 'Checking the MT5 data feed…');
+// Restore saved prices before checking the live API.
+const hasCachedSnapshot = restoreCachedMarketSnapshot();
+
+if (!hasCachedSnapshot) {
+  setConnectionDisplay('checking', 'Checking the MT5 data feed…');
+}
+
 loadAuthenticatedUser();
 checkMT5Connection();
 setInterval(checkMT5Connection, POLL_INTERVAL);
