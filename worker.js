@@ -566,6 +566,14 @@ export default {
         }, 404);
       }
 
+      // Market-data routes must use the dedicated market database.
+      if (!env.MARKET_DB) {
+        return json({
+          error: "Market data database is not configured",
+          binding: "MARKET_DB"
+        }, 503);
+      }
+
       if (request.method === "GET") {
 
         if (url.pathname === "/api/candles") {
@@ -597,7 +605,7 @@ export default {
           const limit = Math.min(requestedLimit, 500);
 
           try {
-            const result = await env.DB.prepare(`
+            const result = await env.MARKET_DB.prepare(`
               SELECT
                 bar_time,
                 open,
@@ -665,7 +673,7 @@ export default {
         }
 
         try {
-          const stored = await env.DB.prepare(`
+          const stored = await env.MARKET_DB.prepare(`
             SELECT snapshot_json, received_at
             FROM market_latest_prices
             WHERE id = 1
@@ -799,12 +807,12 @@ export default {
 
         try {
           const persistedBars = await persistCandles(
-            env.DB,
+            env.MARKET_DB,
             candleGroups,
             receivedAt
           );
 
-          await saveLatestSnapshot(env.DB, snapshot);
+          await saveLatestSnapshot(env.MARKET_DB, snapshot);
 
           return json({
             status: "saved",
