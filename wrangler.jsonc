@@ -22,6 +22,11 @@
       "binding": "DB",
       "database_name": "tensofx-users",
       "database_id": "a7bd003f-92ee-497e-92b7-7b350600e020"
+    },
+    {
+      "binding": "MARKET_DB",
+      "database_name": "tensofx_market",
+      "database_id": "b7d921d7-6928-4170-8bf2-97687ced6211"
     }
   ],
   "observability": {
