@@ -33,11 +33,10 @@
   const SCHEMA_VERSION = '1.2';
 
   const CONFIG = Object.freeze({
+    // EURUSD is the only active instrument in the initial release.
+    // Keep this configuration extensible for future instrument activation.
     symbols: Object.freeze([
-      'EURUSD',
-      'GBPUSD',
-      'USDJPY',
-      'USDCHF'
+      'EURUSD'
     ]),
 
     timeframes: Object.freeze([
