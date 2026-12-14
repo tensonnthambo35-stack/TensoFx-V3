@@ -1,4 +1,3 @@
-
 /*
  * TensoFX V4 — Deterministic Analysis Engine
  * Phase 2.1: Analysis Foundation
@@ -51,7 +50,8 @@
     timezoneLabel: 'CAT',
     utcOffset: '+02:00',
 
-    maxCandles: 500,
+    // Accept up to 2,000 validated candles for deeper historical analysis.
+    maxCandles: 2000,
 
     receiptFreshnessLimitSeconds: 180,
 
@@ -439,7 +439,7 @@
         issues: [
           createIssue(
             'INVALID_CANDLE_COUNT',
-            'Candle count must be between 1 and 500.',
+            'Candle count must be between 1 and 2000.',
             'ERROR'
           )
         ]
