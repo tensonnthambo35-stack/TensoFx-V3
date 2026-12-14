@@ -1,3 +1,4 @@
+
 import { createAuth } from "./auth.js";
 
 const APP_URL = "https://tensofx-v4.tensonnthambo35.workers.dev";
@@ -14,6 +15,7 @@ const MAX_CANDLE_GROUPS = 20;
 const MAX_BARS_PER_GROUP = 500;
 const MAX_TOTAL_BARS = 5000;
 const CANDLE_BATCH_SIZE = 250;
+const MAX_CANDLE_RETRIEVAL = 2000;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": APP_URL,
@@ -601,7 +603,10 @@ export default {
             }, 400);
           }
 
-          const limit = Math.min(requestedLimit, 500);
+          const limit = Math.min(
+            requestedLimit,
+            MAX_CANDLE_RETRIEVAL
+          );
 
           try {
             const result = await env.MARKET_DB.prepare(`
