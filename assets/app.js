@@ -9,7 +9,9 @@ const CONNECTION_TIMEOUT = 180;
 const LIVE_TICK_AGE = 300;
 const SNAPSHOT_STORAGE_KEY = 'tensofx.lastMarketSnapshot.v1';
 
-const pairs = [
+// Keep the complete instrument catalogue for future expansion.
+// Only symbols listed in ACTIVE_SYMBOLS are exposed in this initial release.
+const INSTRUMENT_CATALOG = [
   {symbol:'EURUSD',name:'Euro / US Dollar',type:'forex'},
   {symbol:'GBPUSD',name:'British Pound / US Dollar',type:'forex'},
   {symbol:'USDJPY',name:'US Dollar / Japanese Yen',type:'forex'},
@@ -22,18 +24,28 @@ const pairs = [
   {symbol:'XAGUSD',name:'Silver / US Dollar',type:'metals'}
 ];
 
+const ACTIVE_SYMBOLS = new Set(['EURUSD']);
+const pairs = INSTRUMENT_CATALOG.filter(pair =>
+  ACTIVE_SYMBOLS.has(pair.symbol)
+);
+
 let activeView = 'home';
 let marketFilter = 'all';
 let selectedPair = 'EURUSD';
 let analystMode = 'combined';
-let favourites = new Set(['EURUSD','GBPUSD','USDJPY']);
-let watchlist = new Set(['EURUSD','GBPUSD','USDJPY','AUDUSD','XAUUSD']);
+let favourites = new Set(['EURUSD']);
+let watchlist = new Set(['EURUSD']);
 
 let latestPrices = {};
 let connectionState = 'checking';
 let lastReceivedAt = null;
 let lastTickTime = null;
 let lastFeedMessage = 'Checking the MT5 data feed…';
+
+// Hide instrument categories that are not part of the active release.
+document.querySelectorAll('[data-market-filter="metals"]').forEach(button => {
+  button.hidden = !pairs.some(pair => pair.type === 'metals');
+});
 
 let authenticatedUser = null;
 
@@ -449,11 +461,15 @@ function updateMarketData(data, source = 'api') {
 
   const validPrices = {};
   data.prices.forEach(item => {
-    if (item && typeof item.symbol === 'string' &&
+    const symbol = item && typeof item.symbol === 'string'
+      ? item.symbol.trim().toUpperCase()
+      : '';
+
+    if (ACTIVE_SYMBOLS.has(symbol) &&
         Number.isFinite(Number(item.bid)) &&
         Number.isFinite(Number(item.ask)) &&
         Number(item.bid) > 0 && Number(item.ask) > Number(item.bid)) {
-      validPrices[item.symbol] = item;
+      validPrices[symbol] = {...item, symbol};
     }
   });
   if (Object.keys(validPrices).length === 0) {
@@ -568,10 +584,6 @@ function renderWatchlist() {
   const host = $('#watchlistPicks');
 
   host.innerHTML = pairs
-    .filter(p => [
-      'EURUSD','GBPUSD','USDJPY','AUDUSD',
-      'XAUUSD','EURJPY','EURGBP','USDCAD'
-    ].includes(p.symbol))
     .map(p => `
       <button type="button"
         class="watch-pick ${watchlist.has(p.symbol) ? 'selected' : ''}"
@@ -616,7 +628,9 @@ try {
     $('#accountCurrency').value = saved.currency || 'USD';
 
     if (Array.isArray(saved.watchlist)) {
-      watchlist = new Set(saved.watchlist);
+      watchlist = new Set(saved.watchlist
+        .map(symbol => String(symbol).trim().toUpperCase())
+        .filter(symbol => ACTIVE_SYMBOLS.has(symbol)));
     }
 
     renderWatchlist();
