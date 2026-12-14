@@ -1,4 +1,3 @@
-
 import { createAuth } from "./auth.js";
 
 const APP_URL = "https://tensofx-v4.tensonnthambo35.workers.dev";
@@ -557,6 +556,7 @@ export default {
 
       const supportedRoutes = [
         "/api/market-data",
+        "/api/history-candles",
         "/api/candles"
       ];
 
@@ -566,7 +566,6 @@ export default {
         }, 404);
       }
 
-      // Market-data routes must use the dedicated market database.
       if (!env.MARKET_DB) {
         return json({
           error: "Market data database is not configured",
@@ -733,6 +732,55 @@ export default {
           }, 400);
         }
 
+        // History-only endpoint: never updates live prices.
+        if (url.pathname === "/api/history-candles") {
+          if (
+            !Array.isArray(body.candles) ||
+            body.candles.length === 0
+          ) {
+            return json({
+              error: "No historical candle groups supplied"
+            }, 400);
+          }
+
+          const validation = validateCandles(body.candles);
+
+          if (!validation.valid) {
+            return json({
+              error: validation.error
+            }, 400);
+          }
+
+          const receivedAt = new Date().toISOString();
+
+          try {
+            const persistedBars = await persistCandles(
+              env.MARKET_DB,
+              validation.groups,
+              receivedAt
+            );
+
+            return json({
+              status: "history_saved",
+              candle_groups: validation.groups.length,
+              candle_bars: validation.totalBars,
+              persisted_bars: persistedBars,
+              received_at: receivedAt,
+              latest_price_snapshot_updated: false
+            });
+
+          } catch (error) {
+            console.error(
+              "Historical candle database write failed:",
+              error
+            );
+
+            return json({
+              error: "Unable to save historical candle data"
+            }, 500);
+          }
+        }
+
         if (
           !Array.isArray(body.prices) ||
           body.prices.length === 0
@@ -837,7 +885,6 @@ export default {
       }, 405);
     }
 
-    // Protect the dashboard before serving its HTML.
     if (
       request.method === "GET" &&
       (
