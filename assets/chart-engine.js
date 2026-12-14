@@ -24,9 +24,10 @@ H1: '1h',
 H4: '4h',
 D1: '1D'
 };
+// EURUSD is the only active instrument in the initial release.
+// Keep this list extensible when additional pairs are approved.
 const AVAILABLE_PAIRS = [
-'EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD',
-'USDCAD', 'NZDUSD', 'EURJPY', 'GBPJPY', 'XAUUSD'
+'EURUSD'
 ];
 const chartTitle = document.getElementById('chartPair');
 const chartPanel = chartTitle?.closest('.panel');
@@ -281,7 +282,12 @@ document.getElementById('tensofxAnnotationDetails');
 function readSelectedSymbol() {
 const text = chartTitle.textContent.trim();
 const match = text.match(/^([A-Z0-9._-]+)/);
-return match ? match[1] : 'EURUSD';
+const requestedSymbol = match ? match[1] : 'EURUSD';
+
+// Fail safely to the only supported instrument.
+return AVAILABLE_PAIRS.includes(requestedSymbol)
+? requestedSymbol
+: 'EURUSD';
 }
 function setStatus(label) {
 if (statusTag) statusTag.textContent = label;
