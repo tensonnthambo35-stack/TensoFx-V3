@@ -5,7 +5,7 @@
 //|       Read-only MT5 price and incremental OHLC data bridge       |
 //+------------------------------------------------------------------+
 #property copyright "TensoFx Project"
-#property version   "2.11"
+#property version   "2.12"
 #property strict
 
 input string InpEndpoint =
@@ -14,7 +14,7 @@ input string InpEndpoint =
 input string InpApiKey = "";
 
 input string InpSymbols =
-   "EURUSD,GBPUSD,USDJPY,USDCHF";
+   "EURUSD";
 
 input int InpIntervalSeconds = 5;
 
@@ -22,7 +22,7 @@ input int InpHistoryBars = 250;
 
 input int InpTimeoutMs = 15000;
 
-#define MAX_SYMBOLS 4
+#define MAX_SYMBOLS 1
 #define MAX_TIMEFRAMES 5
 
 ENUM_TIMEFRAMES Timeframes[MAX_TIMEFRAMES] =
@@ -60,7 +60,7 @@ long GetServerUtcOffset()
 }
 
 //+------------------------------------------------------------------+
-//| Convert broker server time to UTC                                 |
+//| Convert broker server time to UTC                                |
 //+------------------------------------------------------------------+
 datetime ServerTimeToUTC(datetime serverTime)
 {
@@ -89,7 +89,7 @@ string TimeframeName(ENUM_TIMEFRAMES timeframe)
 //+------------------------------------------------------------------+
 int OnInit()
 {
-   Print("TensoFxBridge v2.11 initializing...");
+   Print("TensoFxBridge v2.12 initializing...");
 
    if(InpIntervalSeconds < 5)
    {
@@ -118,7 +118,8 @@ int OnInit()
    Print("TensoFxBridge initialized.");
    Print("Upload interval: ", InpIntervalSeconds, " seconds");
    Print("Historical bars per series: ", InpHistoryBars);
-   Print("Symbols: ", InpSymbols);
+   Print("Active instrument: EURUSD");
+   Print("Active timeframes: M5, M15, H1, H4, D1");
 
    return INIT_SUCCEEDED;
 }
@@ -301,11 +302,29 @@ void OnTimer()
    int symbolCount =
       StringSplit(InpSymbols, ',', symbols);
 
-   if(symbolCount <= 0 || symbolCount > MAX_SYMBOLS)
+   if(symbolCount != 1)
    {
-      Print("Configure between 1 and 4 symbols.");
+      Print("TensoFx initial release supports EURUSD only.");
       return;
    }
+
+   string configuredSymbol = symbols[0];
+
+   StringTrimLeft(configuredSymbol);
+   StringTrimRight(configuredSymbol);
+
+   if(configuredSymbol != "EURUSD")
+   {
+      Print(
+         "Unsupported symbol: ",
+         configuredSymbol,
+         ". Configure EURUSD only."
+      );
+
+      return;
+   }
+
+   symbols[0] = configuredSymbol;
 
    ServerUtcOffsetSeconds = GetServerUtcOffset();
 
