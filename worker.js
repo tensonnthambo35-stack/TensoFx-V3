@@ -1,4 +1,3 @@
-
 import { createAuth } from "./auth.js";
 
 const APP_URL = "https://tensofx-v4.tensonnthambo35.workers.dev";
@@ -187,8 +186,25 @@ function validateCandles(groups) {
   };
 }
 
-async function persistCandles(db, groups, updatedAt) {
+async function persistCandles(
+  db,
+  groups,
+  updatedAt,
+  writeMode = "live"
+) {
   const statements = [];
+
+  // Historical backfill must be allowed to correct an existing
+  // timestamp immediately. Live updates retain the 30-second guard.
+  const updateGuard = writeMode === "live"
+    ? `
+      WHERE
+        CAST(strftime('%s', excluded.updated_at) AS INTEGER)
+        -
+        CAST(strftime('%s', market_candles.updated_at) AS INTEGER)
+        >= 30
+    `
+    : "";
 
   const sql = `
     INSERT INTO market_candles (
@@ -215,11 +231,7 @@ async function persistCandles(db, groups, updatedAt) {
       spread = excluded.spread,
       real_volume = excluded.real_volume,
       updated_at = excluded.updated_at
-    WHERE
-      CAST(strftime('%s', excluded.updated_at) AS INTEGER)
-      -
-      CAST(strftime('%s', market_candles.updated_at) AS INTEGER)
-      >= 30
+    ${updateGuard}
   `;
 
   for (const group of groups) {
@@ -762,7 +774,8 @@ export default {
             const persistedBars = await persistCandles(
               env.MARKET_DB,
               validation.groups,
-              receivedAt
+              receivedAt,
+              "history"
             );
 
             return json({
