@@ -1,7 +1,8 @@
+
 /*
  * TensoFX V4 — Smart Money Concepts Engine
  * Phase 3.1: SMC Evidence Collection and Chart Annotations
- * Version: 1.1.0
+ * Version: 1.2.0
  *
  * Foundation: Smart Money Concept by Mpho Ramochela Trevor.
  *
@@ -32,7 +33,7 @@
     return;
   }
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const MODULE_NAME = 'smc';
 
   const CONFIG = Object.freeze({
@@ -533,6 +534,7 @@
         lower: roundPrice(lower),
         upper: roundPrice(upper),
         midpoint: roundPrice(midpoint),
+
         time: third.time,
         status,
         firstTouchTime,
@@ -933,6 +935,46 @@
     return invalidation;
   }
 
+  function getAnnotationMetadata(conceptId, status) {
+    const isStructureBreak =
+      conceptId === 'SMC_BOS' ||
+      conceptId === 'SMC_CHOCH';
+
+    const isLiquiditySweep =
+      conceptId === 'SMC_BUY_SIDE_SWEEP' ||
+      conceptId === 'SMC_SELL_SIDE_SWEEP';
+
+    const isFvg = conceptId === 'SMC_FVG';
+
+    let importance = 'LOW';
+
+    if (isStructureBreak || isLiquiditySweep) {
+      importance = 'HIGH';
+    } else if (
+      isFvg &&
+      ['DETECTED', 'PARTIALLY_MITIGATED'].includes(status)
+    ) {
+      importance = 'MEDIUM';
+    } else if (
+      conceptId === 'SMC_EQUAL_HIGHS' ||
+      conceptId === 'SMC_EQUAL_LOWS'
+    ) {
+      importance = 'MEDIUM';
+    }
+
+    return {
+      importance,
+      lifecycle: status,
+      setup_ids: [],
+      setup_relevance: 'NONE',
+      display: {
+        visible_by_default: false,
+        display_modes: ['ADVANCED_ANALYSIS'],
+        setup_relevance: 'NONE'
+      }
+    };
+  }
+
   function annotationBase(
     context,
     id,
@@ -948,6 +990,7 @@
     invalidationReason = null
   ) {
     return {
+      ...getAnnotationMetadata(conceptId, status),
       annotation_id: id,
       concept_id: conceptId,
       label,
@@ -1028,6 +1071,7 @@
           'Right-side candles confirmed the pivot.'
         ]
       ));
+
     }
 
     for (const pool of equalLevels.allEqualHighs) {
