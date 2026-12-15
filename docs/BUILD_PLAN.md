@@ -7,13 +7,17 @@
 **Broker:** TemplerFX  
 **Initial instrument:** EURUSD  
 **Initial timeframes:** M5, M15, H1, H4 and D1  
-**Development approach:** Incremental, modular and independently testable
+**Backend:** Cloudflare Workers  
+**Development approach:** Incremental, modular and independently testable  
+**Budget objective:** Free-tier and zero-budget implementation wherever practical
 
 ---
 
 ## 1. Project Vision
 
-TensoFx is a mobile-first Forex trading intelligence assistant designed to analyse broker market data, recognise applicable trading methodologies, identify potential opportunities and explain the evidence behind its analysis.
+TensoFx is a mobile-first Forex Trading Intelligence Assistant.
+
+Its purpose is to analyse verified broker market data, recognise applicable trading methodologies, identify potential trading opportunities, explain the evidence and evaluate risk.
 
 The system must adapt to market conditions rather than force a predetermined strategy onto the market.
 
@@ -24,7 +28,8 @@ Its objectives are to:
 - Automatically identify applicable trading methodologies.
 - Evaluate each strategy independently.
 - Identify potential trading setups.
-- Detect and mark relevant chart concepts.
+- Detect and retain relevant chart concepts.
+- Display important annotations without overcrowding the chart.
 - Assess supporting evidence and confluence.
 - Distinguish potential setups from confirmed entries.
 - Apply independent risk and execution checks.
@@ -45,22 +50,7 @@ The system must remain transparent, explainable and conservative whenever eviden
 
 ---
 
-## 2. Core Application Modules
-
-The application is organised around the following functional areas:
-
-1. Home dashboard.
-2. Markets and currency scanner.
-3. AI trading analyst.
-4. Trading signals.
-5. Paper trading.
-6. User profile and preferences.
-7. Interactive candlestick chart.
-8. Strategy and concept explanations.
-
-The interface must remain mobile-first and preserve existing application functionality during development.
-
-### 2.1 Development environment
+## 2. Current Development Environment
 
 The project uses:
 
@@ -71,24 +61,125 @@ The project uses:
 - MT5 as the broker-data source.
 - A separate MT5 Expert Advisor for market-data transmission.
 
-The existing project directory structure must be preserved.
+### 2.1 Infrastructure
 
-Do not restructure the project merely for cosmetic reasons.
+Repository:
+
+`tensonnthambo35-stack/TensoFx-V3`
+
+Cloudflare Worker:
+
+`tensofx-v4`
+
+Worker URL:
+
+`https://tensofx-v4.tensonnthambo35.workers.dev`
+
+Existing database bindings:
+
+| Binding | Responsibility |
+|---|---|
+| DB | Authentication, users and paper-trading records |
+| MARKET_DB | Market candles and latest prices |
+| MARKET_DATA | Retained market-data storage |
+
+Existing databases and user records must be preserved.
+
+Netlify operational credits are exhausted. Development should not depend on Netlify Agent Runner or production deployment credits.
 
 ### 2.2 Development rules
 
-- Fetch the latest GitHub version before editing any file.
+- GitHub `main` remains the source of truth.
+- Fetch the latest file before editing.
 - Work on one file at a time.
 - Provide complete-file replacements.
 - Preserve existing interfaces and integrations.
 - Never overwrite authentication or user database records.
 - Never claim a feature is complete without verification.
 - Keep the initial release EURUSD-only.
-- Prefer free and zero-budget implementation options.
+- Prefer free and zero-budget solutions.
+- Do not restructure existing directories without a technical requirement.
 
 ---
 
-## 3. Overall Analysis Architecture
+## 3. Current Project Progress
+
+This section distinguishes user-reported runtime results from features that still require implementation or independent verification.
+
+### 3.1 Infrastructure and market data
+
+The following has been established:
+
+- Cloudflare Worker backend.
+- Cloudflare market-data storage.
+- Separate authentication and market-data databases.
+- Live market-data upload endpoint.
+- Historical candle upload endpoint.
+- Candle retrieval endpoint.
+- MT5 Bridge v3.10.
+
+### 3.2 User-reported MT5 runtime results — 15 December 2026
+
+The user reported successful testing of:
+
+- MT5 bridge connection.
+- Historical candle backfill.
+- Live fresh market-data retrieval.
+- Cloudflare Worker data receipt.
+- EURUSD candle rendering.
+- EURUSD timeframe switching.
+- Chart zoom.
+- Chart annotation rendering while connected.
+
+These results are user-reported and have not been independently reproduced by the assistant.
+
+### 3.3 User-reported offline observations
+
+After disconnecting the PC from Wi-Fi, the user observed:
+
+- MT5 connection displayed as disconnected.
+- Data freshness displayed as STALE.
+- Historical candles remained visible.
+- Chart annotations disappeared.
+- Price line changed to yellow.
+- Worker log reported `live update not confirmed`.
+- Last known candle timestamp remained available.
+
+This behaviour requires further investigation.
+
+The system must retain valid historical information where safe while preventing stale analysis from appearing as a fresh trading opportunity.
+
+### 3.4 Current analytical foundation
+
+The repository contains:
+
+- Analysis Engine.
+- Market Context Engine.
+- SMC strategy module.
+- Analysis Controller.
+- Chart Engine.
+- Initial Paper Trading Engine.
+
+The first supplied EURUSD H4 analysis returned:
+
+- Directional bias: NEUTRAL.
+- Decision: WAIT.
+- Evidence quality: INSUFFICIENT.
+- Trend: DOWN.
+- Market structure: RANGING.
+- Volatility: NORMAL.
+- Two registered and executed modules.
+- Fourteen evidence items.
+
+The WAIT decision was appropriate given the reported insufficient evidence.
+
+The output also identified SMC structure, liquidity and FVG findings requiring further validation.
+
+The existing analysis system must be audited before introducing additional strategy modules.
+
+---
+
+## 4. Overall Analysis Architecture
 
 TensoFx must use independent analytical modules coordinated by a central evaluator.
 
@@ -105,9 +196,7 @@ The architecture follows this sequence:
 9. Risk and execution eligibility.
 10. Final BUY, SELL or WAIT decision.
 
-### 3.1 Separation of responsibilities
-
-Each component has a defined responsibility.
+### 4.1 Separation of responsibilities
 
 **Market Context Engine**
 
@@ -127,7 +216,7 @@ Combines strategy outputs, evaluates supporting evidence, identifies conflicts a
 
 **Risk Evaluator**
 
-Checks whether the opportunity satisfies mandatory risk and execution restrictions.
+Checks whether an opportunity satisfies mandatory risk and execution restrictions.
 
 **Chart Annotation System**
 
@@ -141,21 +230,25 @@ No component should take over another component's responsibility.
 
 ---
 
-## 4. Adaptive Strategy Recognition
+## 5. Adaptive Strategy Recognition
 
 TensoFx must automatically recognise which trading methodologies are developing under current market conditions.
 
-The user must not be required to select a primary strategy before analysis.
+The user should not be required to select a primary strategy before analysis.
 
 Not every strategy will be available in every market condition.
 
-The system must recognise when a methodology is applicable, unavailable, developing, qualified, invalidated or expired.
+The system must recognise when a methodology is:
 
-### 4.1 Market-condition recognition
+- UNAVAILABLE.
+- FORMING.
+- QUALIFIED.
+- INVALIDATED.
+- EXPIRED.
 
-The system first examines available market data to understand the current environment.
+### 5.1 Market-condition recognition
 
-Relevant conditions include:
+The system examines available market data to understand:
 
 - Trending markets.
 - Ranging markets.
@@ -172,9 +265,7 @@ Market-condition recognition provides context for strategy identification.
 
 It must not independently force a trading signal.
 
-### 4.2 Independent strategy engines
-
-Each methodology must be implemented as an independent analytical engine.
+### 5.2 Independent strategy engines
 
 Planned strategies:
 
@@ -199,65 +290,21 @@ Each strategy must have its own:
 
 A strategy must be capable of identifying and qualifying its own opportunity without requiring other strategies to agree.
 
-Supporting strategies are not mandatory conditions for primary strategy validity unless the primary methodology itself requires them.
+### 5.3 Primary strategy identification
 
-### 4.3 Strategy lifecycle
+When one or more strategies qualify, the system identifies the primary methodology responsible for each opportunity.
 
-Each strategy must be able to report the appropriate state:
+The primary strategy establishes its own direction, setup validity, entry requirements and invalidation conditions.
 
-**UNAVAILABLE**
-
-Required market data or conditions are absent.
-
-**FORMING**
-
-Initial conditions suggest that a setup may be developing, but its full requirements have not been satisfied.
-
-**QUALIFIED**
-
-The strategy's own complete setup requirements are satisfied.
-
-**INVALIDATED**
-
-The strategy's required conditions have failed.
-
-**EXPIRED**
-
-The opportunity is no longer valid because its defined price or time conditions have passed.
-
-The lifecycle must be evaluated according to the individual strategy's rules.
-
-The system may recognise several strategies simultaneously.
-
-It must not force a strategy to exist when the market does not provide sufficient evidence.
-
-### 4.4 Primary strategy identification
-
-When one or more strategies qualify, the system identifies the primary methodology or methodologies responsible for the developing opportunities.
-
-The primary strategy establishes its own:
-
-- Direction.
-- Setup validity.
-- Required conditions.
-- Entry requirements.
-- Invalidation conditions.
-- Relevant price levels.
-- Timeframe context.
-
-A strategy may be primary even when other strategies are unavailable.
-
-The system must preserve each independently qualified opportunity rather than selecting a winner through majority voting.
+The system must preserve independently qualified opportunities rather than selecting a winner through majority voting.
 
 ---
 
-## 5. Strategy Output Contract
+## 6. Strategy Output Contract
 
-All strategy modules must communicate with the central analysis architecture through a consistent output format.
+All strategy modules must communicate through a consistent output format.
 
-The contract must preserve the existing engine interfaces.
-
-Existing properties such as:
+Existing properties must remain compatible:
 
 - `evidence`
 - `levels`
@@ -266,11 +313,9 @@ Existing properties such as:
 - `bias`
 - `market_context`
 
-must remain compatible with existing callers.
+Additional properties such as `setups` and `annotations` are optional.
 
-Additional strategy properties such as `setups` and `annotations` must be optional.
-
-### 5.1 Context-only modules
+### 6.1 Context-only modules
 
 Context modules provide information about the market environment.
 
@@ -283,23 +328,17 @@ Examples include:
 - Higher-timeframe context.
 - General market condition.
 
-A context-only module is not required to return an empty `setups` array.
+A context-only module is not required to return setup records.
 
-It may provide evidence and context without identifying an independent trading setup.
-
-### 5.2 Strategy modules
+### 6.2 Strategy modules
 
 Strategy modules return structured setup records whenever their methodology identifies a relevant opportunity.
 
-A strategy module must not fabricate a setup simply to populate the output.
+A strategy must not fabricate a setup simply to populate the output.
 
-The `setups` property is optional.
+### 6.3 Proposed common setup structure
 
-When a strategy identifies no opportunity, it may return its normal evidence and context without a setup record.
-
-### 5.3 Proposed common setup structure
-
-The following structure illustrates the agreed contract:
+The following illustrates the intended architecture:
 
 ```javascript
 {
@@ -328,63 +367,60 @@ The following structure illustrates the agreed contract:
 }
 ```
 
-This is an illustrative structure, not a currently implemented output.
+This is a proposed structure, not a currently verified implementation.
 
-### 5.4 Setup requirements
+### 6.4 Setup requirements
 
-Every setup must retain enough information to explain:
+Every setup must explain:
 
 - Which strategy identified it.
 - Its direction.
 - Its timeframe.
-- Its current lifecycle state.
-- Which conditions are required.
-- Which conditions passed.
-- Which conditions failed.
-- Which conditions remain unknown.
-- Whether entry requirements have been satisfied.
-- What invalidates the setup.
-- Which evidence supports the assessment.
+- Its current lifecycle.
+- Required conditions.
+- Passed conditions.
+- Failed conditions.
+- Unknown conditions.
+- Entry readiness.
+- Invalidation conditions.
+- Supporting evidence.
 
-Missing information must remain explicitly unknown rather than being assumed to have passed.
+Missing information must remain unknown rather than being assumed to have passed.
 
-### 5.5 Contract compatibility
+### 6.5 Contract compatibility
 
 The central engine must:
 
 - Accept context-only modules.
-- Accept strategy modules with optional setup records.
+- Accept optional setup records.
 - Accept optional annotation records.
 - Preserve existing analysis results.
+- Validate returned objects.
 - Avoid requiring every module to implement every property.
-- Validate returned objects before passing them to downstream components.
 
 New interfaces must not break existing callers.
 
 ---
 
-## 6. Primary Strategy and Supporting Evidence
+## 7. Primary Strategy and Supporting Evidence
 
 The primary strategy establishes the validity of its own opportunity.
 
-Other strategies and analytical components provide supporting evidence that may strengthen, weaken or contextualise that opportunity.
+Other strategies provide supporting evidence that may strengthen, weaken or contextualise that opportunity.
 
-### 6.1 Supporting evidence examples
+Examples:
 
-- ICT Fair Value Gap supporting an SMC setup.
+- ICT FVG supporting an SMC setup.
 - Candlestick rejection supporting an SMC entry.
 - Trendline confluence supporting an ICT setup.
 - CRT range behaviour supporting a directional setup.
 - Higher-timeframe structure supporting a lower-timeframe opportunity.
-- Relevant liquidity behaviour supporting a structural setup.
 
-The evaluator must determine whether supporting evidence is relevant to the primary opportunity.
-
-### 6.2 Evidence independence
+### 7.1 Evidence independence
 
 The same underlying market event must not be counted repeatedly as independent confirmation.
 
-For example, an FVG recognised by both SMC and ICT may represent one underlying price event.
+For example, an FVG recognised by SMC and ICT may represent one underlying price event.
 
 The evaluator must distinguish:
 
@@ -393,56 +429,36 @@ The evaluator must distinguish:
 - Contextual agreement.
 - Contradictory evidence.
 
-A shared concept may be associated with multiple strategies without being counted as multiple independent confirmations.
+### 7.2 Supporting evidence rules
 
-### 6.3 Supporting evidence rules
-
-- No supporting strategy is required for primary setup validity.
-- Supporting evidence may increase or decrease the assessed strength.
+- Supporting strategies are not mandatory for primary setup validity unless the methodology requires them.
+- Supporting evidence may increase or decrease assessed strength.
 - Missing supporting evidence must not automatically invalidate a setup.
-- Contradictory evidence must be reported and assessed.
+- Contradictory evidence must be assessed.
 - Ordinary disagreement must not automatically veto the primary strategy.
 - Critical invalidation and mandatory risk restrictions remain binding.
-- Evidence quality is more important than the number of agreeing strategies.
 
-### 6.4 Simultaneous opportunities
+### 7.3 Simultaneous and opposing opportunities
 
-Several strategies may qualify at the same time.
+Several strategies may qualify simultaneously.
 
-The system must preserve each opportunity separately, including its direction, strategy, timeframe, evidence and lifecycle.
+The system must preserve each opportunity independently.
 
-It must not automatically discard an opportunity because another strategy has also qualified.
-
-### 6.5 Opposing opportunities
-
-Two independently qualified strategies may identify opposing directions.
-
-The evaluator must:
-
-1. Preserve both opportunities.
-2. Examine their timeframe context.
-3. Identify whether they concern the same market event or different opportunities.
-4. Assess their evidence and invalidation conditions.
-5. Explain the disagreement.
-6. Avoid artificial majority voting.
-
-If opposing qualified opportunities cannot be safely resolved, the final decision must be WAIT.
+When opposing qualified opportunities cannot be safely resolved, the final decision must be WAIT.
 
 ---
 
-## 7. Signal Classification and Final Evaluation
+## 8. Signal Classification and Final Evaluation
 
 TensoFx must distinguish setup development, setup strength and entry readiness.
 
-### 7.1 Potential BUY / SELL
+### Potential BUY / SELL
 
 A primary strategy has independently qualified its setup.
 
-Supporting confluence may be limited or incomplete.
-
 This represents a valid strategy-level opportunity, not necessarily an executable entry.
 
-### 7.2 Strong Potential BUY / SELL
+### Strong Potential BUY / SELL
 
 A qualified primary strategy receives meaningful additional confirmation from relevant and sufficiently independent supporting evidence.
 
@@ -456,19 +472,15 @@ Strength must consider:
 - Contradictory evidence.
 - Data freshness.
 
-It must not be based merely on the number of strategies agreeing.
-
-### 7.3 Confirmed BUY / SELL
+### Confirmed BUY / SELL
 
 The primary strategy's required entry trigger has occurred.
 
 The setup remains valid, and all mandatory risk and execution checks have passed.
 
-Confirmation means that the defined analytical and entry requirements have been satisfied.
+Confirmation does not guarantee profit.
 
-It does not guarantee a profitable trade.
-
-### 7.4 WAIT
+### WAIT
 
 WAIT is required when:
 
@@ -476,14 +488,13 @@ WAIT is required when:
 - A setup is still forming.
 - Mandatory entry conditions have not occurred.
 - Market data is stale, incomplete or unreliable.
-- The setup has expired or been invalidated.
-- Stop-loss or position sizing is invalid.
-- Critical risk restrictions prevent execution.
-- Conflicting qualified opportunities cannot be safely resolved.
+- A setup has expired or been invalidated.
+- Risk restrictions prevent execution.
+- Conflicting opportunities cannot be safely resolved.
 
-WAIT is the default when the evidence is insufficient.
+WAIT remains the default when evidence is insufficient.
 
-### 7.5 Separate evaluation properties
+### 8.1 Separate evaluation properties
 
 The evaluator must distinguish:
 
@@ -494,36 +505,11 @@ The evaluator must distinguish:
 
 These properties must never be treated as interchangeable.
 
-A valid setup may not yet be entry-ready.
-
-An entry-ready setup may still fail risk checks.
-
-A confirmed analytical entry is not automatically a paper trade.
-
-### 7.6 Central evaluator responsibilities
-
-The central evaluator receives structured outputs from the independent strategy engines.
-
-It must:
-
-1. Validate incoming strategy outputs.
-2. Identify independently qualified setups.
-3. Preserve primary strategy identity.
-4. Assess supporting evidence.
-5. Identify overlapping evidence.
-6. Assess agreement and disagreement.
-7. Check critical invalidation conditions.
-8. Evaluate entry readiness.
-9. Apply risk restrictions.
-10. Produce an explainable final decision.
-
-A simple majority-voting system must not be used.
-
 ---
 
-## 8. Confidence and Evidence Assessment
+## 9. Confidence and Evidence Assessment
 
-Confidence must be based on evidence quality rather than the raw number of agreeing strategies.
+Confidence must be based on evidence quality rather than the number of agreeing strategies.
 
 The evaluator should consider:
 
@@ -542,91 +528,37 @@ Confidence must not override mandatory strategy conditions.
 
 A high confidence score cannot rescue an invalidated setup.
 
-A strong potential opportunity is not automatically an executable trade.
-
 Confidence thresholds must be established and validated through historical testing before being used for live-facing signal classifications.
 
-The system must explain why an opportunity received its assessment.
-
-It must not produce arbitrary confidence percentages merely to make the interface appear more sophisticated.
+The system must explain its assessment rather than produce arbitrary confidence percentages.
 
 ---
 
-## 9. Chart Annotation System
-
-Automatic chart annotation is a core TensoFx feature.
-
-The system must identify relevant price-action concepts and mark them on the candlestick chart whenever they are supported by validated market data.
-
-Examples include:
-
-- BOS.
-- CHoCH.
-- Swing highs and lows.
-- Equal highs and lows.
-- Liquidity pools.
-- Liquidity sweeps.
-- Fair Value Gaps.
-- Order Blocks.
-- CRT reference candle ranges.
-- Trendlines.
-- Trendline breaks.
-- Validated entry, stop-loss and take-profit levels.
-
-### 9.1 Concept versus setup
-
-A detected concept is not automatically:
-
-- A qualified setup.
-- A confirmed entry.
-- An executable trade.
-- A paper trade.
-
-Concepts may be marked while a strategy is still FORMING.
-
-For example, an FVG may be displayed as a detected concept even when the full SMC setup has not qualified.
-
-### 9.2 Shared annotations
-
-A concept may be recognised by multiple methodologies.
-
-For example, SMC and ICT may both recognise the same FVG.
-
-The system should:
-
-- Preserve one underlying market-event identity.
-- Retain the relevant strategy associations.
-- Preserve each strategy's independent interpretation.
-- Avoid duplicate visual overlays.
-- Avoid double-counting shared evidence.
-
-### 9.3 Dedicated annotation specification
+## 10. Chart Annotation Architecture
 
 The authoritative annotation specification is:
 
 `docs/CHART_ANNOTATION_CONTRACT.md`
 
-It defines:
+All chart annotation implementation must follow that document.
 
-- Annotation data structure.
-- Required and optional fields.
-- Annotation geometry.
-- Concept lifecycle.
-- Strategy associations.
-- Evidence references.
-- Chart interaction.
-- Visual presentation.
-- Analysis-engine integration.
-- Paper-trading integration.
-- Reliability and safety requirements.
+### 10.1 Detection and display separation
 
-The implementation must follow that document.
+The architecture must distinguish:
 
-The build plan must not introduce a conflicting annotation schema.
+1. Concept detection.
+2. Evidence storage.
+3. Setup qualification.
+4. Annotation importance assessment.
+5. Chart visibility.
 
-### 9.4 Required geometry
+A display filter must never delete or weaken analytical detection.
 
-The chart annotation system must support:
+Hidden annotations must remain available internally when valid.
+
+### 10.2 Required geometry
+
+The chart must support:
 
 - LINE.
 - ZONE.
@@ -634,9 +566,9 @@ The chart annotation system must support:
 - RANGE.
 - TRENDLINE.
 
-### 9.5 Annotation lifecycle
+### 10.3 Lifecycle
 
-The annotation system must support:
+The system must support:
 
 - DETECTED.
 - CANDIDATE.
@@ -647,65 +579,114 @@ The annotation system must support:
 - INVALIDATED.
 - EXPIRED.
 
-Not every annotation type uses every lifecycle state.
+The responsible strategy determines the lifecycle of its concept.
 
-The strategy responsible for the concept determines its lifecycle according to its own methodology.
+### 10.4 Importance classification
 
-### 9.6 Annotation interaction
+Annotations should use four importance categories:
 
-Selecting an annotation should display:
+**CRITICAL**
 
-- Concept name.
-- Symbol.
-- Detection timeframe.
-- Direction.
-- Current status.
-- Relevant price coordinates.
-- Detection explanation.
-- Supporting evidence.
-- Strategy associations.
-- Mitigation or invalidation information.
+- Active setup invalidation.
+- Confirmed analytical entry triggers.
+- Major structural breaks directly relevant to an active setup.
+- Important risk-related levels.
 
-Users should be able to filter annotation categories to reduce chart clutter.
+**HIGH**
 
-The annotation system must remain usable on mobile screens.
+- Qualified FVGs relevant to active setups.
+- Relevant Order Blocks.
+- Significant liquidity.
+- Important supporting structure.
 
-### 9.7 Integration requirements
+**MEDIUM**
 
-Strategy modules may return optional `annotations` arrays.
+- Supporting BOS or CHoCH.
+- Relevant swings.
+- Useful confluence evidence.
+- Valid concepts without setup association.
 
-Context-only modules are not required to return annotations.
+**LOW**
 
-The common analysis engine must validate annotations and publish the valid collection.
+- Minor swings.
+- Unqualified FVGs.
+- Ordinary observations.
+- Historical concepts with limited relevance.
 
-The analysis controller must forward validated annotations through the existing analysis update flow.
+Importance must be based on validity, relevance, lifecycle, setup association and evidence quality.
 
-The chart engine must consume the shared annotation collection without depending directly on individual strategy modules.
+### 10.5 Setup-Focused Mode — Default
 
-The existing chart annotation API must be extended carefully rather than replaced with a duplicate chart engine.
+The default chart must prioritise:
 
-### 9.8 Paper-trade association
+- Qualified or active setup zones.
+- Relevant entry areas.
+- Confirmed analytical entry markers.
+- Stop-loss and take-profit levels only when supported by validated setups and risk rules.
+- Essential supporting structure.
+- Important invalidation levels.
 
-A qualified setup may reference supporting annotations.
+It should hide by default:
+
+- Fully mitigated FVGs that no longer matter.
+- Minor swings.
+- Unqualified liquidity clusters.
+- Concepts unrelated to active setups.
+- Repetitive low-importance observations.
+
+When no qualified setup exists, the chart should remain clean.
+
+### 10.6 Advanced Analysis Mode
+
+An optional mode should allow inspection of:
+
+- All valid detected concepts.
+- Historical FVGs and lifecycle information.
+- Equal highs and equal lows.
+- Additional swing points.
+- Supporting BOS and CHoCH.
+- Unqualified liquidity observations.
+- Other strategy detections.
+- Historical and invalidated concepts.
+
+Advanced mode must not convert an unqualified concept into a qualified setup.
+
+### 10.7 Offline and stale-data behaviour
+
+The system must:
+
+- Retain valid historical candles.
+- Retain valid historical annotations where safe.
+- Preserve original timestamps.
+- Clearly identify stale information.
+- Prevent stale analysis from being presented as fresh.
+- Prevent fresh entry confirmation using stale data.
+- Prevent stale annotations from independently creating paper trades.
+
+The chart must not erase historical information unnecessarily when MT5 disconnects.
+
+The outstanding annotation-disappearance issue must be investigated.
+
+### 10.8 Paper-trade association
+
+A qualified setup may reference its supporting annotations.
 
 A confirmed analytical entry may display an entry marker.
 
-A paper-trade position may reference its setup and annotation only after the paper engine successfully records the simulated position.
+A paper trade may reference its setup and annotation only after the paper engine successfully records the simulated position.
 
-Detecting a concept must never create a paper trade.
+A detected concept must never create a paper trade.
 
 ---
 
-## 10. Independent Strategy Modules
+## 11. Independent Strategy Modules
 
-Each strategy module must be independently testable.
-
-A strategy must return structured analytical information appropriate to its methodology.
+Each strategy must be independently testable.
 
 Expected output categories include:
 
 - Strategy identity.
-- Availability and lifecycle state.
+- Availability and lifecycle.
 - Direction.
 - Setup validity.
 - Required conditions.
@@ -719,9 +700,7 @@ Expected output categories include:
 - Optional setup records.
 - Optional annotation records.
 
-Strategy modules must not independently bypass the central evaluator or risk restrictions.
-
-### 10.1 Market Context Engine
+### 11.1 Market Context Engine
 
 Responsibilities:
 
@@ -735,7 +714,7 @@ Responsibilities:
 
 This is a context module, not an independent final signal generator.
 
-### 10.2 SMC
+### 11.2 SMC
 
 Responsibilities include:
 
@@ -755,13 +734,13 @@ Responsibilities include:
 
 The initial SMC module is committed.
 
-Its known audit findings must be addressed before treating it as a complete SMC implementation.
+Its audit findings must be addressed before treating it as a complete SMC implementation.
 
-### 10.3 ICT
+### 11.3 ICT
 
 Responsibilities include ICT-specific methodology and PD-array analysis.
 
-Potential areas include:
+Potential areas:
 
 - Market structure.
 - Liquidity.
@@ -774,13 +753,13 @@ Potential areas include:
 
 ICT must remain a distinct methodology.
 
-Shared concepts must not cause the SMC and ICT engines to use identical qualification rules automatically.
+Shared concepts must not automatically force SMC and ICT to use identical qualification rules.
 
-### 10.4 CRT
+### 11.4 CRT
 
 CRT requires a separate specification before implementation.
 
-Its rules must be explicitly defined, including:
+It must define:
 
 - Reference candle or range.
 - Range boundaries.
@@ -794,9 +773,9 @@ Its rules must be explicitly defined, including:
 
 An ICT three-bar swing must not automatically be treated as CRT.
 
-### 10.5 Trendline strategy
+### 11.5 Trendline strategy
 
-Responsibilities include:
+Responsibilities:
 
 - Valid trendline identification.
 - Swing-point selection.
@@ -806,9 +785,9 @@ Responsibilities include:
 - Rejection evidence.
 - Invalidation.
 
-### 10.6 Candlestick strategy
+### 11.6 Candlestick strategy
 
-Responsibilities include:
+Responsibilities:
 
 - Contextual candle-pattern detection.
 - Rejection candles.
@@ -817,11 +796,11 @@ Responsibilities include:
 - Candle confirmation.
 - Location and market-context validation.
 
-Candlestick patterns must not independently force trades without their own defined contextual requirements.
+Candlestick patterns must not independently force trades without contextual requirements.
 
-### 10.7 Volume and volatility
+### 11.7 Volume and volatility
 
-Responsibilities include:
+Responsibilities:
 
 - ATR-based volatility.
 - Tick-volume activity.
@@ -829,11 +808,11 @@ Responsibilities include:
 - Expansion and contraction.
 - Volatility context.
 
-Forex tick volume must be described accurately as broker-feed price-update activity, not total global traded volume.
+Forex tick volume must be described as broker-feed price-update activity, not total global traded volume.
 
-### 10.8 Session and news
+### 11.8 Session and news
 
-Responsibilities include:
+Responsibilities:
 
 - Trading-session context.
 - Relevant economic events.
@@ -847,38 +826,34 @@ News must not independently force BUY or SELL.
 
 ---
 
-## 11. SMC Audit and Improvement Plan
+## 12. SMC Audit and Improvement Plan
 
-The initial SMC module has been committed.
+The existing SMC implementation must be audited before adding duplicate logic or a second SMC engine.
 
-Its first audit identified several areas requiring improvement.
+### 12.1 Structure classification
 
-### 11.1 Structure classification
+Improve chronological swing-sequence analysis.
 
-Improve the use of chronological swing sequences.
+Structure classification must consider the relationship and order of confirmed highs and lows.
 
-Structure classification must consider the relationship and order of confirmed highs and lows rather than comparing unrelated latest points.
-
-### 11.2 CHoCH context
+### 12.2 CHoCH context
 
 A lower-timeframe structure break must not automatically reverse higher-timeframe direction.
 
-CHoCH analysis must consider relevant structural context and applicable points of interest.
+CHoCH analysis must consider relevant structural context.
 
-### 11.3 Order Block qualification
-
-Order Block candidates must not be based only on the nearest opposite candle before a break.
+### 12.3 Order Block qualification
 
 Qualification should consider:
 
 - Relevant structure.
 - Liquidity context.
 - Displacement.
-- Relevant supply or demand context.
+- Supply or demand context.
 - Mitigation.
 - Invalidation.
 
-### 11.4 FVG mitigation
+### 12.4 FVG mitigation
 
 The FVG lifecycle must distinguish:
 
@@ -889,9 +864,9 @@ The FVG lifecycle must distinguish:
 
 The first touch of a gap boundary must not automatically mark the entire gap as mitigated.
 
-### 11.5 Liquidity expansion
+### 12.5 Liquidity expansion
 
-Extend beyond the latest swing high and low to include:
+Extend recognition to include:
 
 - Internal liquidity.
 - External liquidity.
@@ -900,7 +875,7 @@ Extend beyond the latest swing high and low to include:
 - Prior daily and weekly levels.
 - Relevant higher-timeframe liquidity.
 
-### 11.6 Additional concepts
+### 12.6 Additional concepts
 
 Develop:
 
@@ -913,17 +888,17 @@ Develop:
 - Confirmation-entry sequences.
 - More complete invalidation rules.
 
-### 11.7 Validation
+### 12.7 Validation
 
 Test each correction against historical candles.
 
-Do not use future candles to validate a historical event.
+Do not use future candles to validate historical events.
 
-Do not claim access to actual institutional orders. The engine identifies price-action behaviour and derives analytical inferences from broker candle data.
+Do not claim direct access to institutional orders.
 
 ---
 
-## 12. Risk Management and Entry Validation
+## 13. Risk Management and Entry Validation
 
 The risk evaluator must remain separate from strategy recognition.
 
@@ -946,21 +921,7 @@ The evaluator must assess:
 - Setup invalidation.
 - Market-data reliability.
 
-### 12.1 Risk restrictions
-
-Critical restrictions may prevent execution even when a strategy has qualified.
-
-The system must never remove mandatory risk checks merely to increase signal frequency.
-
-### 12.2 Entry readiness
-
-Entry readiness must be based on the primary strategy's own entry requirements.
-
-A potential setup must not be promoted to confirmed status simply because supporting strategies agree.
-
-### 12.3 Execution eligibility
-
-Execution eligibility is the final risk and operational check.
+Mandatory risk checks must never be removed to increase signal frequency.
 
 A confirmed analytical entry is not automatically permission to place a real order.
 
@@ -968,23 +929,50 @@ Real execution belongs to a separate future MT5 DEMO system.
 
 ---
 
-## 13. Market Data and Technical Development
+## 14. Market Data and MT5 Bridge
 
-The analysis engine must use verified broker data.
+The existing market-data architecture uses:
 
-The current market-data architecture uses:
+`POST /api/market-data`
 
-- `POST /api/market-data` for live uploads.
-- `POST /api/history-candles` for historical uploads.
-- `GET /api/candles` for read-only candle retrieval.
+For live market-data uploads.
 
-The market-data database is separate from authentication and user records.
+`POST /api/history-candles`
 
-### 13.1 Historical data
+For historical candle uploads.
+
+`GET /api/candles`
+
+For read-only candle retrieval.
+
+### 14.1 MT5 Bridge
+
+The current Expert Advisor is:
+
+`mt5/TensoFxBridge.mq5`
+
+Version: 3.10.
+
+It is a read-only market-data component.
+
+It must remain separate from any future order-execution Expert Advisor.
+
+### 14.2 Historical backfill targets
+
+| Timeframe | Target candles |
+|---|---:|
+| M5 | 2,000 |
+| M15 | 2,000 |
+| H1 | 1,500 |
+| H4 | 1,000 |
+| D1 | 1,000 |
+| Total | 7,500 |
+
+These are targets subject to broker history availability.
+
+### 14.3 Historical data verification
 
 Historical data must be uploaded through the historical endpoint.
-
-Historical uploads must not update the latest live price snapshot.
 
 The system must validate:
 
@@ -998,60 +986,38 @@ The system must validate:
 
 Candle count alone must not be treated as proof of timestamp continuity.
 
-### 13.2 Live data
+The user has reported successful backfill, but a complete independent audit of all target candles remains pending.
+
+### 14.4 Live data
 
 Live market data must be distinguished from historical candles.
 
 Stale or incomplete live data must be identified before final signal evaluation.
 
-### 13.3 MT5 bridge
+### 14.5 Offline recovery
 
-The MT5 bridge is a read-only market-data component.
+Test:
 
-It must remain separate from any future order-execution Expert Advisor.
+- MT5 disconnection.
+- Stale-data indication.
+- Historical candle retention.
+- Historical annotation retention.
+- Reconnection.
+- Live-data recovery.
+- Analysis refresh.
+- Protection against fresh signals from stale data.
 
-### 13.4 Historical backfill targets
-
-Initial EURUSD targets:
-
-| Timeframe | Target candles |
-|---|---:|
-| M5 | 2,000 |
-| M15 | 2,000 |
-| H1 | 1,500 |
-| H4 | 1,000 |
-| D1 | 1,000 |
-| Total | 7,500 |
-
-These are targets subject to broker history availability.
-
-Backfill must be sequential, resumable and verified.
-
-### 13.5 Technical indicators and context
-
-Potential analytical components include:
-
-- EMA 20, 50 and 200.
-- SMA 20 and 50.
-- ATR.
-- Market structure.
-- BOS and CHoCH.
-- Support and resistance.
-- CRT analysis.
-- Liquidity.
-- Technical and fundamental context.
-
-Indicators provide supporting context. They must not replace strategy-specific validation.
+Historical uploads must not update the latest live-price snapshot.
 
 ---
 
-## 14. Paper Trading
+## 15. Paper Trading
 
-Paper trading must consume eligible opportunities from the central evaluator.
+The current Paper Trading Engine provides an initial risk calculator.
 
-The current paper engine provides an initial risk calculator. It is not yet a complete automated paper-trading system.
+It is not yet a complete automated paper-trading system.
 
-### 14.1 Required trade information
+### 15.1 Required trade information
 
 Every simulated trade should record:
 
@@ -1074,7 +1040,7 @@ Every simulated trade should record:
 - Market conditions.
 - Relevant annotation references.
 
-### 14.2 Trade lifecycle
+### 15.2 Trade lifecycle
 
 The paper engine should support:
 
@@ -1088,9 +1054,9 @@ The paper engine should support:
 - Persistent trade history.
 - Performance reporting.
 
-### 14.3 Performance evaluation
+### 15.3 Performance evaluation
 
-Performance reporting should allow comparison of:
+Compare:
 
 - Individual strategy performance.
 - Strategy combinations.
@@ -1102,15 +1068,13 @@ Performance reporting should allow comparison of:
 - Average reward-to-risk.
 - Expectancy.
 
-The system must use historical testing and paper trading to determine whether additional confluence actually improves results.
-
 Paper trading must never place real orders.
 
 Repeated analysis updates must not create duplicate simulated positions for the same eligible setup.
 
 ---
 
-## 15. News and Fundamental Analysis
+## 16. News and Fundamental Analysis
 
 The news module should retrieve reliable economic-calendar and news information.
 
@@ -1130,11 +1094,11 @@ News must not independently force a BUY or SELL decision.
 
 ---
 
-## 16. Separate MT5 DEMO Execution
+## 17. Separate MT5 DEMO Execution
 
 Real order execution is not part of the current market-data bridge.
 
-A separate MT5 Expert Advisor may be developed after the analysis and paper-trading systems have been sufficiently validated.
+A separate MT5 Expert Advisor may be developed after the analysis and paper-trading systems are sufficiently validated.
 
 It must include:
 
@@ -1154,7 +1118,7 @@ No real-money execution should be introduced as part of the initial release.
 
 ---
 
-## 17. Development Roadmap
+## 18. Development Roadmap
 
 Development must follow the actual project state.
 
@@ -1165,25 +1129,37 @@ Do not create duplicate engines or duplicate functionality.
 ### Phase 1 — Documentation and architecture alignment
 
 - Update `docs/PROJECT_STATUS.md`.
+- Update `docs/CHART_ANNOTATION_CONTRACT.md`.
 - Align `docs/BUILD_PLAN.md`.
-- Maintain `docs/CHART_ANNOTATION_CONTRACT.md`.
 - Define the common setup output contract.
 - Define optional annotation output compatibility.
 - Preserve existing engine interfaces.
 - Establish a clear implemented-versus-planned record.
 
-### Phase 2 — Analysis foundation integration
+### Phase 2 — Existing integration verification
 
 - Verify strategy registration.
 - Verify SMC execution through the analysis engine.
 - Verify Market Context Engine integration.
-- Confirm context-only modules work without `setups`.
-- Confirm strategy modules can return optional setup records.
-- Define and validate common setup identities.
-- Define evidence identity and overlap handling.
-- Preserve existing analysis output compatibility.
+- Confirm context-only modules work without setup records.
+- Confirm existing evidence and annotation outputs are preserved.
+- Verify analysis-controller event flow.
+- Verify chart annotation API integration.
+- Record actual runtime outcomes.
 
-### Phase 3 — SMC correction and validation
+### Phase 3 — Market-data and stale-data verification
+
+- Audit historical EURUSD backfill.
+- Verify all five timeframes.
+- Validate timestamp continuity.
+- Validate OHLC data.
+- Confirm live-data freshness.
+- Test disconnected and stale-data behaviour.
+- Investigate annotation disappearance.
+- Test recovery after reconnection.
+- Prevent stale data from confirming fresh opportunities.
+
+### Phase 4 — SMC correction and validation
 
 - Correct chronological structure classification.
 - Refine CHoCH context.
@@ -1194,20 +1170,31 @@ Do not create duplicate engines or duplicate functionality.
 - Improve invalidation.
 - Validate historical detection.
 
-### Phase 4 — Chart annotation integration
+### Phase 5 — Strategy and annotation contract integration
+
+- Define common setup identities.
+- Define evidence identity and overlap handling.
+- Validate optional setup outputs.
+- Validate optional annotation outputs.
+- Preserve context-only module compatibility.
+- Implement shared annotation aggregation.
+- Preserve existing interfaces.
+
+### Phase 6 — Setup-focused chart implementation
 
 - Validate annotation objects.
-- Implement shared annotation aggregation.
 - Support LINE, ZONE, MARKER, RANGE and TRENDLINE.
-- Implement lifecycle transitions.
+- Implement lifecycle handling.
 - Add annotation selection and details.
+- Implement importance assessment.
+- Implement Setup-Focused Mode as the default.
+- Implement Advanced Analysis Mode.
 - Add category filtering.
-- Connect annotations to strategy evidence.
+- Prevent duplicate visual overlays.
+- Preserve all valid detected evidence.
 - Verify mobile chart readability.
 
-Follow `docs/CHART_ANNOTATION_CONTRACT.md` throughout this phase.
-
-### Phase 5 — Independent strategy development
+### Phase 7 — Independent strategy development
 
 - Implement ICT.
 - Define CRT specification.
@@ -1217,9 +1204,9 @@ Follow `docs/CHART_ANNOTATION_CONTRACT.md` throughout this phase.
 - Implement Volume and Volatility analysis.
 - Implement Session and News analysis.
 
-Each module must be independently testable and must follow the common output contract.
+Each module must be independently testable and follow the common output contract.
 
-### Phase 6 — Adaptive recognition and confluence
+### Phase 8 — Adaptive recognition and confluence
 
 - Identify available and developing strategies.
 - Identify independently qualified opportunities.
@@ -1231,7 +1218,7 @@ Each module must be independently testable and must follow the common output con
 - Implement explainable strength assessment.
 - Validate confidence classifications.
 
-### Phase 7 — Entry and risk evaluation
+### Phase 9 — Entry and risk evaluation
 
 - Implement mandatory entry-trigger validation.
 - Implement setup invalidation and expiry.
@@ -1241,17 +1228,7 @@ Each module must be independently testable and must follow the common output con
 - Enforce WAIT conditions.
 - Validate final decision logic.
 
-### Phase 8 — Market-data verification
-
-- Complete MT5 bridge integration checks.
-- Perform historical EURUSD backfill.
-- Verify all five timeframes.
-- Validate timestamp continuity.
-- Validate OHLC data.
-- Confirm live-data freshness.
-- Test recovery after interrupted uploads.
-
-### Phase 9 — Automated paper trading
+### Phase 10 — Automated paper trading
 
 - Connect eligible opportunities to paper trading.
 - Implement simulated trade lifecycles.
@@ -1260,14 +1237,14 @@ Each module must be independently testable and must follow the common output con
 - Prevent duplicate positions.
 - Add strategy and market-condition performance reports.
 
-### Phase 10 — News and market intelligence
+### Phase 11 — News and market intelligence
 
 - Integrate reliable news and economic-calendar information.
 - Implement event-impact classification.
 - Add session and event context.
 - Apply appropriate event-related risk restrictions.
 
-### Phase 11 — MT5 DEMO execution
+### Phase 12 — MT5 DEMO execution
 
 - Develop a separate execution EA.
 - Enforce DEMO-account verification.
@@ -1275,7 +1252,7 @@ Each module must be independently testable and must follow the common output con
 - Verify order handling and reconciliation.
 - Test emergency disable functionality.
 
-### Phase 12 — Forward testing
+### Phase 13 — Forward testing
 
 - Compare analytical and paper-trading results.
 - Measure drawdown.
@@ -1283,15 +1260,15 @@ Each module must be independently testable and must follow the common output con
 - Evaluate strategy performance across market conditions.
 - Verify data reliability.
 - Review false positives and missed opportunities.
-- Validate system behaviour before any wider deployment.
+- Validate system behaviour before wider deployment.
 
 ---
 
-## 18. Testing and Validation Requirements
+## 19. Testing and Validation Requirements
 
 Every module must be tested independently before full integration.
 
-### 18.1 Strategy tests
+### 19.1 Strategy tests
 
 Test:
 
@@ -1305,21 +1282,27 @@ Test:
 - Multiple simultaneous setups.
 - Timeframe consistency.
 
-### 18.2 Annotation tests
+### 19.2 Annotation tests
 
 Test:
 
 - Correct coordinates.
 - Correct geometry.
 - Correct lifecycle.
+- Importance classification.
+- Setup association.
 - Mitigation transitions.
 - Invalidation transitions.
 - Duplicate handling.
 - Strategy associations.
 - Historical event accuracy.
+- Setup-Focused Mode filtering.
+- Advanced Analysis Mode.
+- Offline annotation retention.
+- Stale-data labelling.
 - Mobile readability.
 
-### 18.3 Evaluator tests
+### 19.3 Evaluator tests
 
 Test:
 
@@ -1334,7 +1317,7 @@ Test:
 - Risk restrictions.
 - WAIT conditions.
 
-### 18.4 Market-data tests
+### 19.4 Market-data tests
 
 Test:
 
@@ -1346,8 +1329,10 @@ Test:
 - Duplicate handling.
 - Latest-price separation.
 - Data freshness.
+- Disconnection.
+- Reconnection.
 
-### 18.5 Paper-trading tests
+### 19.5 Paper-trading tests
 
 Test:
 
@@ -1365,13 +1350,13 @@ No module should be considered complete merely because its code loads successful
 
 ---
 
-## 19. Engineering and Safety Rules
+## 20. Engineering and Safety Rules
 
 - Never fabricate prices, candles, news or analytical evidence.
 - Never force BUY or SELL.
 - WAIT is the default when evidence is insufficient.
 - Every strategy must be independently testable.
-- Supporting strategies must not be mandatory for primary setup validity unless the primary methodology requires them.
+- Supporting strategies must not be mandatory for primary setup validity unless the methodology requires them.
 - Do not use simple majority voting.
 - Do not double-count overlapping evidence.
 - Preserve multiple independently qualified opportunities.
@@ -1391,18 +1376,25 @@ No module should be considered complete merely because its code loads successful
 - Preserve existing application interfaces unless an approved technical change requires modification.
 - Test integrations before declaring them complete.
 - Prefer transparent explanations over unexplained confidence scores.
+- Preserve all valid analytical detections even when chart display filters hide them.
 
 ---
 
-## 20. Final Architectural Principle
+## 21. Final Architectural Principle
 
 TensoFx must adapt to the market rather than force the market into a predetermined strategy.
 
-Each methodology must be able to recognise and validate its own opportunity independently.
+Each methodology must recognise and validate its own opportunity independently.
 
-Supporting strategies and analytical components provide additional evidence that may strengthen, contextualise or challenge that opportunity, but they are not mandatory for its validity unless the primary methodology itself requires them.
+Supporting strategies provide additional evidence that may strengthen, contextualise or challenge an opportunity, but they are not mandatory for its validity unless the primary methodology itself requires them.
 
-The chart must display relevant detected concepts without confusing them with qualified setups or confirmed entries.
+The chart must preserve all valid detected concepts while displaying only what is relevant to the selected mode.
+
+Setup-Focused Mode is the default.
+
+Advanced Analysis Mode provides access to the broader analytical picture.
+
+Historical and stale information must remain distinguishable from fresh market information.
 
 The central evaluator is responsible for setup assessment, confluence, conflict handling, entry readiness and final risk eligibility.
 
