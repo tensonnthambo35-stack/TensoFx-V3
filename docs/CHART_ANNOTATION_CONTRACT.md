@@ -1,115 +1,73 @@
-
 # TensoFx — Chart Annotation Contract
 
-**Status:** Proposed — Foundation  
-**Purpose:** Standardise how independent strategy engines identify, qualify, publish, prioritise and display chart annotations.
+**Status:** Updated foundation specification — pending implementation and runtime verification  
+**Purpose:** Standardise how independent strategy engines detect, qualify, associate, prioritise and publish chart annotations while keeping the chart clean and protecting against stale-data signals.
 
 ---
 
 ## 1. Objective
 
-TensoFx must automatically identify relevant price-action concepts and display them on its candlestick chart.
+TensoFx must identify valid price-action concepts and make relevant information available to its analysis system and chart.
 
-Examples include:
+Supported concept families include:
 
 - Fair Value Gaps (FVG).
 - Order Blocks (OB).
-- Break of Structure (BOS).
-- Change of Character (CHoCH).
-- Swing highs and swing lows.
+- Break of Structure (BOS) and Change of Character (CHoCH).
+- Swing highs and lows.
 - Equal highs and equal lows.
 - Liquidity pools and liquidity sweeps.
 - CRT reference candle ranges.
 - Trendlines and trendline breaks.
-- Other concepts supported by future strategy engines.
+- Candlestick concepts and other concepts supported by future strategy engines.
 
-Each strategy identifies concepts using its own methodology. All strategies publish their findings through one shared annotation format.
+Each strategy detects and qualifies concepts according to its own methodology. All strategies communicate through one shared annotation contract.
 
-The annotation system must support both detailed analytical investigation and a clean, setup-focused trading chart.
+The chart uses one intelligent, setup-focused display. It must not become a catalogue of every concept detected in historical candles.
 
----
+## 2. Core principles
 
-## 2. Core Principles
-
-1. A detected concept does not automatically constitute a trading setup.
-2. A concept may exist while a strategy is still FORMING.
-3. Each strategy must qualify its own setup independently.
-4. Supporting concepts must not become mandatory requirements unless the primary methodology requires them.
-5. The same underlying market event must not be drawn repeatedly merely because multiple strategies recognise it.
-6. Annotations must use verified broker candle data.
+1. A detected concept is not automatically a trading setup.
+2. A concept may exist while its strategy setup is still FORMING.
+3. Each strategy qualifies its own setup independently.
+4. Supporting concepts are not mandatory unless the primary methodology requires them.
+5. The same market event must not be drawn repeatedly merely because multiple strategies recognise it.
+6. Annotations must be based on verified broker candle data.
 7. Historical findings must not be presented as live confirmation.
-8. Every annotation must be traceable to its source strategy and timeframe.
-9. Missing or uncertain evidence must remain UNKNOWN.
-10. Chart annotations must never independently generate BUY or SELL decisions.
-11. Display filtering must never delete or weaken underlying analytical detection.
-12. A hidden annotation must remain available to the analysis system when it is still valid.
+8. Every annotation must be traceable to its source strategy, symbol, timeframe and evidence.
+9. Missing or uncertain evidence remains UNKNOWN; it must not be invented.
+10. An annotation must never independently generate a BUY or SELL decision.
+11. Display filtering must never delete, weaken or alter underlying analytical evidence.
+12. A hidden annotation remains available to the analysis system while valid.
 13. A qualified setup is not automatically a confirmed entry.
 14. A confirmed analytical entry is not a guarantee of profit.
+15. Stale data must never qualify a fresh entry or open a paper trade.
 
----
-
-## 3. Detection, Qualification and Display Separation
-
-The system must maintain separate stages.
+## 3. Separate detection, evidence, qualification and display
 
 ### Stage A — Concept detection
 
-A strategy identifies a market concept using its own rules.
+A strategy identifies a concept using its own rules. Examples include detecting an FVG, EQH/EQL cluster, confirmed BOS or trendline. Detection alone does not establish trade relevance.
 
-Examples:
+### Stage B — Evidence retention
 
-- An FVG is detected.
-- An equal-high cluster is identified.
-- A BOS is confirmed.
-- A trendline is recognised.
+Valid concepts and their supporting evidence remain available to the analysis system. Preserve source strategy, symbol, timeframe, original candle references, price coordinates, detection timestamp, lifecycle, explanation and invalidation conditions.
 
-Detection does not imply that the concept is suitable for a trading opportunity.
-
-### Stage B — Evidence storage
-
-The system retains valid detected concepts and their associated evidence.
-
-Evidence must preserve:
-
-- Source strategy.
-- Symbol.
-- Timeframe.
-- Original candle references.
-- Price coordinates.
-- Detection timestamp.
-- Lifecycle information.
-- Explanation and invalidation conditions.
-
-Display preferences must not modify this evidence.
+The current chart flow should maintain a bounded active annotation collection and replace/update it when a new valid analysis result arrives. It must not append another copy on every analysis cycle. Historical candle data may be used to recompute concepts. A permanent annotation archive is not required by this contract and must not be introduced without a separately approved retention design.
 
 ### Stage C — Setup qualification
 
-The responsible strategy evaluates whether its detected concepts satisfy its own setup requirements.
+The responsible strategy determines whether its own setup requirements are met. Supported setup states include FORMING, QUALIFIED, INVALIDATED and EXPIRED. Exact qualification rules belong to that strategy.
 
-A setup may be:
+### Stage D — Relevance and importance
 
-- FORMING.
-- QUALIFIED.
-- INVALIDATED.
-- EXPIRED.
+The system determines whether an annotation is directly relevant to an active setup, supports it, invalidates it or has no known relationship. Importance reflects analytical value, not visual prominence.
 
-The precise qualification conditions belong to the relevant strategy methodology.
+### Stage E — Intelligent chart visibility
 
-### Stage D — Annotation importance
+The chart displays only valid, relevant annotations selected by the single default display policy in this contract. Visibility is a presentation decision and must not modify strategy results.
 
-The system assesses the relevance of each annotation to the current market context and any associated setup.
-
-### Stage E — Chart visibility
-
-The chart decides which valid annotations to display according to the selected display mode.
-
-**Important:** Hiding an annotation is a presentation decision, not an analytical decision.
-
----
-
-## 4. Annotation Geometry
-
-The common system must support these visual types:
+## 4. Supported geometry
 
 | Geometry | Intended use |
 |---|---|
@@ -119,552 +77,254 @@ The common system must support these visual types:
 | RANGE | CRT reference candle ranges and defined trading ranges |
 | TRENDLINE | Detected trendlines and their breaks |
 
-Each annotation must contain the coordinates required by its geometry.
+Each geometry must provide the coordinates needed to render it. Invalid or incomplete coordinates must be rejected rather than guessed.
 
----
-
-## 5. Annotation Data Contract
-
-Every annotation must follow this common structure:
+## 5. Common annotation object
 
 ```javascript
 {
   annotation_id: "SMC_EURUSD_M15_FVG_001",
   concept_id: "FVG",
   label: "Bullish Fair Value Gap",
-
   symbol: "EURUSD",
   timeframe: "M15",
-
   geometry: "ZONE",
-
   direction: "BULLISH",
-
   status: "DETECTED",
-
   importance: "MEDIUM",
-
   display: {
     visible_by_default: false,
-    display_modes: ["ADVANCED"],
     setup_relevance: "NONE"
   },
-
   coordinates: {
     start_time: 0,
     end_time: null,
     upper_price: 0,
     lower_price: 0
   },
-
   strategy_ids: ["smc"],
-
   setup_ids: [],
-
   evidence_ids: [],
-
   market_data: {
     data_status: "FRESH",
     source_timestamp: null
   },
-
   explanation: {
     summary: "A three-candle bullish imbalance was identified.",
     detection_reason: [],
     qualification_reason: [],
     invalidation_reason: null
   },
-
   created_at: null,
   updated_at: null
 }
-```
 
-The example is illustrative. Actual timestamps and prices must come from validated market candles.
+### Part 2 of 3
 
-Optional fields may be added when a concept requires additional information. They must not break the common contract.
+```markdown
+## 9. Setup association
 
-The fields `importance`, `display`, `setup_ids` and `market_data` extend the original annotation structure to support setup-focused visibility, traceability and stale-data handling.
+A setup record and an annotation record are separate entities. A setup may reference its primary methodology, direction, symbol, timeframe, qualification status, entry conditions, invalidation conditions, supporting evidence, related annotations and expiry conditions.
 
----
+Setup relevance values:
 
-## 6. Required Fields
-
-Core annotation fields:
-
-- `annotation_id`: Unique identity for the annotation.
-- `concept_id`: Standard concept identifier, such as FVG, ORDER_BLOCK, BOS or CRT_RANGE.
-- `label`: Human-readable concept name.
-- `symbol`: Currency pair.
-- `timeframe`: Timeframe on which the concept was detected.
-- `geometry`: Required drawing type.
-- `direction`: BULLISH, BEARISH or NEUTRAL.
-- `status`: Current concept lifecycle state.
-- `coordinates`: Price and time information needed for drawing.
-- `strategy_ids`: Strategies that recognise or reference the concept.
-- `evidence_ids`: References to the underlying analysis evidence.
-- `explanation`: Information shown when the user selects the annotation.
-- `created_at`: Detection timestamp.
-- `updated_at`: Most recent status or coordinate update.
-
-Additional display and traceability fields:
-
-- `importance`: Analytical importance category.
-- `display`: Default visibility and display-mode information.
-- `setup_ids`: Associated setup identities, where applicable.
-- `market_data`: Freshness and source timestamp information.
-
-Missing optional information must not be fabricated.
-
----
-
-## 7. Concept Lifecycle
-
-Annotations must support these states:
-
-- DETECTED — A concept has been identified.
-- CANDIDATE — The concept requires additional validation.
-- QUALIFIED — The concept has passed its own defined qualification rules.
-- PARTIALLY_MITIGATED — A price zone has been entered but not fully filled.
-- MIDPOINT_REACHED — Price has reached the defined midpoint of a zone.
-- FULLY_MITIGATED — The defined mitigation condition has been satisfied.
-- INVALIDATED — The concept has failed its invalidation condition.
-- EXPIRED — The concept is no longer relevant under its defined validity rules.
-
-Not every annotation type uses every state.
-
-A concept's lifecycle must be determined by the strategy responsible for that concept.
-
-A lifecycle change must not be inferred from display mode or chart visibility.
-
----
-
-## 8. Annotation Importance Classification
-
-Every valid annotation should receive an importance classification.
-
-### CRITICAL
-
-Examples:
-
-- Invalidation of an active qualified setup.
-- Confirmed analytical entry trigger.
-- Major structural break directly relevant to an active setup.
-- Important risk-related price level.
-
-### HIGH
-
-Examples:
-
-- Qualified FVG relevant to an active setup.
-- Relevant qualified Order Block.
-- Significant liquidity relevant to the setup.
-- Important structural level supporting the primary methodology.
-
-### MEDIUM
-
-Examples:
-
-- Supporting BOS or CHoCH.
-- Relevant swing high or low.
-- Useful confluence evidence.
-- A valid but not setup-associated market concept.
-
-### LOW
-
-Examples:
-
-- Minor swing points.
-- Unqualified FVGs.
-- Ordinary observations.
-- Historical concepts with limited current relevance.
-- Unqualified liquidity clusters.
-
-Importance must be determined from:
-
-- Concept validity.
-- Lifecycle.
-- Relationship to an active setup.
-- Strategy qualification.
-- Market structure.
-- Timeframe relevance.
-- Invalidation status.
-- Evidence quality.
-
-Visual prominence alone must never determine importance.
-
-An annotation must not be labelled CRITICAL simply because it is visually prominent.
-
----
-
-## 9. Setup Association
-
-Annotations may be associated with one or more strategy setups.
-
-A setup record and an annotation record are separate entities.
-
-A setup may reference:
-
-- Primary methodology.
-- Setup direction.
-- Symbol and timeframe.
-- Qualification status.
-- Entry conditions.
-- Invalidation conditions.
-- Supporting evidence.
-- Related annotations.
-- Setup expiry conditions.
-
-Annotation setup relevance should distinguish:
-
-- NONE — No known relationship to a qualified setup.
+- NONE — No established relationship to an active setup.
 - SUPPORTING — Provides relevant supporting evidence.
 - PRIMARY — Directly represents a primary setup component.
 - INVALIDATION — Represents a setup invalidation level or condition.
 
-An annotation must not become PRIMARY merely because it is visually close to the current price.
+The strategy responsible for the setup must establish this relationship. Proximity to current price is not sufficient. Associations must use stable setup IDs and explicit evidence/concept relationships; unreliable label matching or guessed relationships must not be used. If a relationship cannot be established, retain the annotation as unassociated and keep it hidden from the default chart.
 
-The strategy responsible for the setup must establish its relevance.
+An annotation must not automatically create a setup. A detected concept must not be promoted to PRIMARY merely to make it visible.
 
-A detected concept must never automatically create a setup.
+## 10. Single intelligent chart display
 
----
+There is one user-facing annotation display policy: **Intelligent Setup-Focused Display**. There is no Advanced Analysis mode or mode selector in the interface.
 
-## 10. Chart Display Modes
+The display policy prioritises:
 
-The chart must separate analytical detection from visual presentation.
+- Relevant components of active qualified setups.
+- Primary setup zones and levels.
+- Essential supporting evidence directly associated with an active setup.
+- Critical invalidation levels.
+- Confirmed analytical entry markers, only after entry conditions are actually confirmed.
+- Stop-loss and take-profit levels only when supported by a validated setup and the risk system.
 
-Two principal modes are required.
+The display policy normally hides:
 
-### 10.1 Setup-Focused Mode — Default
-
-This is the default chart display.
-
-Its purpose is to keep the chart clear and make relevant trading information easier to understand.
-
-Prioritise displaying:
-
-- Qualified or active setup zones.
-- Relevant entry areas.
-- Confirmed analytical entry markers.
-- Stop-loss and take-profit levels only when supported by a validated setup and risk rules.
-- Essential supporting market structure.
-- Important invalidation levels.
-- High-quality supporting concepts directly related to an active setup.
-
-Avoid displaying by default:
-
-- Fully mitigated FVGs that no longer matter to an active setup.
-- Minor swing points.
-- Unqualified liquidity clusters.
+- Unqualified concepts not relevant to an active setup.
 - Concepts unrelated to an active setup.
-- Repetitive or low-importance observations.
+- Fully mitigated or invalidated zones that no longer affect an active setup.
+- Minor swings and low-importance observations.
+- Repetitive or overlapping labels.
 - Historical concepts with no current analytical relevance.
 
-When no qualified setup exists, the chart should remain clean.
+When no qualified setup exists, the chart should remain clean. A clean chart does not mean detection has stopped; the evidence remains available internally.
 
-The absence of a visible setup must not mean the detection engine has stopped working.
+Independent category preferences may be offered later for Structure, Liquidity, FVG, Order Blocks, CRT, Trendlines, Candlestick concepts and Setup/Risk levels. These are optional presentation preferences, not separate analysis modes. No preference may hide a critical invalidation warning for an active setup or modify analytical evidence.
 
-### 10.2 Advanced Analysis Mode
+## 11. Display filtering sequence
 
-This mode is optional.
+Apply the following sequence before rendering:
 
-It should allow the user to inspect the broader analytical picture.
-
-It may display:
-
-- All valid detected concepts.
-- Historical FVGs and lifecycle information.
-- Equal-high and equal-low clusters.
-- Additional swing points.
-- Supporting BOS and CHoCH events.
-- Unqualified liquidity observations.
-- Other valid strategy detections.
-- Historical and invalidated concepts, clearly distinguished.
-
-Advanced mode must not convert unqualified concepts into qualified setups.
-
-### 10.3 Independent category controls
-
-Where practical, users should be able to show or hide categories independently.
-
-Examples:
-
-- Structure.
-- Liquidity.
-- FVGs.
-- Order Blocks.
-- CRT.
-- Trendlines.
-- Candlestick concepts.
-- Setup and risk levels.
-
-User display preferences must never modify the underlying analysis results.
-
----
-
-## 11. Display Filtering Rules
-
-The display engine must evaluate annotations using a consistent priority process.
-
-Recommended order:
-
-1. Validate annotation integrity.
-2. Check symbol and timeframe relevance.
-3. Check market-data freshness.
-4. Check concept lifecycle.
-5. Check setup association.
-6. Check importance.
-7. Apply the selected display mode.
-8. Apply user category preferences.
-9. Resolve duplicate or overlapping visual representations.
+1. Validate annotation integrity and coordinates.
+2. Match the active symbol and chart timeframe according to explicit timeframe relevance rules.
+3. Evaluate market-data freshness.
+4. Evaluate lifecycle and invalidation.
+5. Establish setup association using stable IDs/evidence relationships.
+6. Evaluate importance and relevance.
+7. Apply the single intelligent setup-focused policy.
+8. Apply optional category preferences, without suppressing critical risk information.
+9. Resolve duplicates and overlapping representations.
 10. Render the remaining annotations.
 
-### Setup-Focused Mode filtering
+Normally display an annotation only when it is part of an active qualified setup, is an essential supporting component, represents a critical invalidation condition, or is a confirmed entry/risk level associated with that setup. A FORMING setup may be shown only when the strategy explicitly identifies a relevant primary component and the interface clearly distinguishes it from a qualified setup; it must not be presented as an actionable signal.
 
-An annotation should normally be displayed when:
+No filter may change a setup's qualification state or suppress an invalidation event from the central analysis/risk system. The chart is a presentation layer, not the final trade-eligibility authority.
 
-- It belongs to an active qualified setup.
-- It is a relevant primary setup component.
-- It is essential supporting evidence.
-- It identifies a critical invalidation level.
-- It represents a confirmed analytical entry or an associated risk level.
+## 12. Shared concepts and duplicate handling
 
-Other annotations should remain available internally but hidden from the default chart.
-
-### Advanced Analysis filtering
-
-Advanced mode may display all valid detections, subject to:
-
-- Valid coordinates.
-- Correct symbol and timeframe.
-- Correct lifecycle.
-- Accurate historical timestamps.
-- Clear distinction between fresh and stale information.
-
-No display filter may suppress a critical invalidation warning for an active setup.
-
----
-
-## 12. Shared Concepts and Duplicate Handling
-
-A concept may be recognised by more than one strategy.
-
-For example, an FVG may be recognised by both SMC and ICT.
+A market event may be recognised by multiple strategies. For example, SMC and ICT may both identify an imbalance in the same price region.
 
 The system should:
 
-- Preserve one underlying market-event identity where both strategies refer to the same event.
+- Preserve one underlying market-event identity when records refer to the same event.
 - Preserve each strategy's independent interpretation and qualification.
 - Avoid duplicate visual overlays.
-- Maintain links to all relevant strategies.
+- Retain links to all relevant strategies and evidence.
 - Avoid counting shared evidence as multiple independent confirmations.
 
-A shared concept must not force two strategies to have identical qualification rules.
+Visual deduplication must not remove independent strategy evidence or force strategies to use identical qualification rules. Similar price coordinates alone are not enough to merge unrelated events.
 
-Duplicate visual suppression must not remove independent strategy evidence.
+## 13. Annotation interaction and explanation
 
----
+Every visible annotation should be selectable. Its details should include, where available:
 
-## 13. Chart Interaction
-
-Every visible annotation should be selectable.
-
-When selected, the chart should display:
-
-- Concept name.
-- Currency pair.
-- Detection timeframe.
-- Direction.
-- Current lifecycle status.
-- Importance classification.
-- Price boundaries or relevant price level.
+- Concept name and identity.
+- Symbol and detection timeframe.
+- Direction and lifecycle.
+- Importance and setup relevance.
+- Price boundaries or relevant level.
 - Detection explanation.
 - Qualification explanation, where applicable.
-- Supporting evidence.
-- Relevant strategy associations.
-- Related setup identity, where applicable.
+- Supporting evidence and source candle references.
+- Related strategies and setup identity.
 - Mitigation or invalidation information.
-- Data freshness status.
+- Market-data freshness and source timestamp.
 
-The explanation must describe why the system identified the concept.
+Explanations must describe what price data supports the finding. They must not claim that institutional orders were directly observed.
 
-It must not claim that institutional orders were directly observed.
+## 14. Visual presentation
 
----
-
-## 14. Visual Presentation
-
-The chart must distinguish:
-
-1. Detected concepts.
-2. Candidate concepts.
-3. Qualified concepts.
-4. Mitigated or invalidated concepts.
-5. Confirmed analytical entries.
-6. Open paper-trade positions.
-
-Use distinct styles for different annotation geometries and statuses.
-
-Visual presentation should communicate importance without overwhelming the candlestick chart.
+The chart must distinguish detected/candidate concepts, qualified concepts, mitigated or invalidated concepts, confirmed analytical entries and open paper-trade positions.
 
 Requirements:
 
-- Avoid excessive overlapping labels.
-- Avoid unnecessary repeated price labels.
+- Avoid excessive overlapping labels and repeated price labels.
 - Use readable mobile-sized labels.
 - Keep entry and invalidation levels distinguishable.
-- Make historical or stale annotations visually different from fresh annotations.
-- Ensure hidden annotations do not occupy chart space.
-- Preserve the ability to inspect annotation details.
+- Make stale/historical annotations visually different from fresh annotations.
+- Hidden annotations must not occupy chart space.
+- Preserve annotation details for inspection.
+- Colour alone must not be the only way to distinguish status.
+- Do not use chart clutter as a substitute for useful analysis.
+## 15. Offline and stale-data behaviour
 
-Colour alone must not be the only method used to distinguish important statuses.
+### 15.1 Freshness states
 
----
+Every annotation must be interpreted against its source market data:
 
-## 15. Offline and Stale-Data Behaviour
-
-The annotation system must explicitly support disconnected and stale-data states.
-
-### 15.1 Historical annotation retention
-
-When MT5 disconnects:
-
-- Previously validated historical candles may remain visible.
-- Historical annotations may remain visible if their coordinates and lifecycle are valid.
-- Their original detection timestamps must be retained.
-- They must be labelled as historical or stale.
-- They must not be presented as fresh setup confirmation.
-
-### 15.2 Freshness requirements
-
-Every annotation must be interpreted in relation to its source market data.
-
-The system must distinguish:
-
-- FRESH — Supported by sufficiently fresh and verified market data.
+- FRESH — Supported by sufficiently current, verified market data.
 - STALE — Based on previously received data that is no longer sufficiently current.
 - UNKNOWN — Freshness cannot be established.
 
-Freshness must not be determined only by the time an annotation was last rendered.
+Freshness must not be determined from the time an annotation was rendered or replayed. Preserve the original source timestamp.
 
-### 15.3 Disconnection behaviour
+### 15.2 When live data is lost
 
-When live data is unavailable:
-
-- Do not invent new candle timestamps.
-- Do not invent new price updates.
-- Do not confirm a new entry using stale data.
+- Retain validated historical candles and their original timestamps.
+- Retain previously validated annotations when their coordinates and known lifecycle remain safe to display.
+- Mark retained annotations internally as STALE or UNKNOWN as appropriate and render them with a clear historical/stale distinction.
+- Do not invent candles, prices, timestamps or lifecycle transitions.
 - Do not silently treat old analysis as a current opportunity.
-- Retain historical information where safe.
-- Display the connection and data freshness state clearly.
+- Do not confirm a new entry from stale or unknown-freshness data.
+- Keep the application's connection and freshness indicators consistent.
 
-### 15.4 Annotation disappearance
+The chart must not unnecessarily erase valid historical annotations merely because MT5 disconnects. However, retaining an annotation does not prove that its setup remains active. If safe historical rendering cannot be established, hide it rather than presenting it as current.
 
-The chart should not unnecessarily erase valid historical annotations merely because the live connection is lost.
+### 15.3 Signal and paper-trading protection
 
-However, retaining an annotation must not imply that the underlying setup remains active.
+STALE or UNKNOWN market data must never independently trigger:
 
-The annotation lifecycle must be evaluated using available verified information.
-
-### 15.5 Signal protection
-
-A stale annotation must never independently trigger:
-
-- A fresh BUY decision.
-- A fresh SELL decision.
+- A fresh BUY or SELL decision.
 - A confirmed analytical entry.
-- An automated paper-trade opening.
+- A new automated paper-trade opening.
 
-The central analysis and risk systems must enforce these restrictions.
+The central analysis and risk systems must enforce these restrictions. The chart engine is responsible for presentation, not final trade eligibility. A connection event must not itself create fresh analysis or refresh annotation timestamps.
 
-The chart engine is responsible for presentation, not final trade eligibility.
+## 16. Analysis-engine and chart integration
 
----
-
-## 16. Analysis Engine Integration
-
-Strategy modules may return an optional `annotations` array alongside their existing outputs.
-
-Context-only modules are not required to return annotations.
+Strategy modules may return an optional `annotations` array alongside existing outputs. Context-only modules are not required to return annotations.
 
 The common analysis engine must:
 
-- Validate annotation objects.
-- Reject invalid coordinates and unsupported geometry.
-- Preserve source strategy identity.
-- Validate required fields.
-- Preserve setup and evidence associations.
-- Preserve lifecycle and importance information.
-- Prevent invalid annotations from reaching the chart.
+- Validate annotation objects and coordinates.
+- Reject unsupported geometry and malformed records.
+- Preserve source strategy identity and all valid metadata.
+- Preserve setup, evidence, lifecycle, importance and freshness associations.
+- Avoid stripping fields required by the display controller.
 - Preserve existing evidence, levels, invalidation and market-context interfaces.
+- Publish only validated annotations through the analysis update event.
 
-The analysis controller must publish validated annotations through the analysis update event.
+The analysis controller must:
 
-The chart engine must consume the validated annotation collection without directly depending on individual strategy modules.
+- Keep the latest valid fresh analysis separate from stale retained analysis.
+- Replace/update the active annotation collection on a new valid analysis result rather than append duplicates on every cycle.
+- Retain the last known valid annotations on disconnect when safe.
+- Never relabel old annotations as fresh merely because they are re-rendered.
+- Match symbol and timeframe before publishing annotations to the active chart.
 
-Display filtering should occur separately from strategy detection and evidence aggregation.
+The chart engine must consume the validated annotation collection without directly depending on individual strategy modules. It must replace its displayed collection when given a new collection, and must not independently qualify setups or create signals.
 
-The chart engine must not modify strategy qualification results.
+## 17. Paper-trading integration
 
----
+Annotations and paper trades are separate entities. A qualified setup may reference supporting annotations. A confirmed analytical entry may display an entry marker. A paper position may reference the setup and entry annotation only after the paper engine successfully records the simulated position.
 
-## 17. Paper Trading Integration
+A paper trade must not be created merely because a concept was detected, a setup was qualified, or a marking became visible. Repeated analysis updates must not create duplicate paper trades. Each setup and paper trade must retain its own stable identity.
 
-Annotations and paper trades must remain separate entities.
+## 18. Reliability and safety requirements
 
-A qualified setup may reference its supporting annotations.
-
-A confirmed analytical entry may display an entry marker.
-
-A paper-trade position may then reference the setup and its entry annotation after the paper engine successfully records the simulated position.
-
-The system must not create a paper trade merely because:
-
-- An annotation was detected.
-- A concept was qualified.
-- A chart marking became visible.
-
-Each setup and paper trade must retain its own unique identity.
-
----
-
-## 18. Reliability and Safety
-
-- No fabricated price coordinates.
-- No annotations from invalid candle data.
+- No fabricated price coordinates or candle references.
+- No annotations from invalid market data.
 - No future-candle information when evaluating historical events.
 - No stale data presented as current confirmation.
-- No automatic BUY or SELL decision from a chart marking.
+- No BUY/SELL decision from a chart marking alone.
 - No duplicate paper-trade records from repeated analysis updates.
 - No claim of direct institutional order visibility.
 - No silent deletion of invalidated historical concepts.
 - No loss of analytical evidence due to display filtering.
-- No fresh entry confirmation while required market data is stale.
+- No fresh entry confirmation while required market data is stale or unknown.
 - No assumption that visual importance equals analytical importance.
+- No unbounded accumulation of duplicate active annotations.
 
-Historical testing must verify concept detection and lifecycle transitions before the system relies on them for trading assessments.
+Historical testing must validate concept detection and lifecycle transitions before the system relies on them for trading assessments.
 
----
+## 19. Implementation order
 
-## 19. Implementation Order
+### Phase 1 — Shared contract and validation
 
-### Phase 1 — Shared annotation contract
-
-- Establish the common data format.
-- Define geometry and lifecycle validation.
-- Define importance classification.
-- Define setup associations.
+- Establish the common annotation format.
+- Validate geometry, lifecycle, importance and freshness.
+- Preserve metadata through normalisation.
 - Preserve existing engine interfaces.
 
 ### Phase 2 — Chart rendering foundation
 
-- Support lines, zones, markers, ranges and trendlines.
-- Add selectable annotations.
-- Add annotation details.
+- Support LINE, ZONE, MARKER, RANGE and TRENDLINE.
+- Add selectable annotation details.
 - Maintain mobile readability.
 
-### Phase 3 — SMC annotations
+### Phase 3 — SMC annotation integration
 
 - Swing highs and lows.
 - BOS and CHoCH.
@@ -679,53 +339,43 @@ Historical testing must verify concept detection and lifecycle transitions befor
 - CRT ranges and reference candles.
 - Trendlines.
 - Candlestick concepts.
-- Other supported methodologies.
+- Other independently supported methodologies.
 
-### Phase 5 — Setup-focused display
+### Phase 5 — Intelligent setup-focused display
 
-- Separate detection from display.
-- Implement importance assessment.
-- Implement setup-focused default filtering.
-- Implement Advanced Analysis mode.
-- Add independent annotation category controls.
-- Prevent duplicate visual overlays.
+- Separate detection from visibility.
+- Implement importance and setup relevance.
+- Establish stable setup-to-annotation associations.
+- Display only relevant setup components and critical risk information.
+- Resolve duplicate overlays.
+- Do not add an Advanced Analysis mode.
 
 ### Phase 6 — Offline and stale-data handling
 
-- Retain valid historical annotations.
-- Distinguish stale from fresh annotations.
+- Retain safe historical annotations.
+- Distinguish stale from fresh data.
 - Investigate annotation disappearance after disconnection.
-- Prevent stale annotations from creating fresh signals.
+- Prevent stale data from confirming entries or opening paper trades.
 - Verify behaviour across all supported timeframes.
 
 ### Phase 7 — Strategy and paper-trade linking
 
 - Link concepts to strategy explanations.
-- Link qualified setups to chart annotations.
-- Link confirmed entries to paper trades.
-- Preserve historical records.
+- Link qualified setups to annotations.
+- Link confirmed entries to paper trades only after successful paper execution.
 
-### Phase 8 — Historical validation
+### Phase 8 — Historical and runtime validation
 
-- Test across EURUSD M5, M15, H1, H4 and D1.
-- Check detection accuracy and lifecycle transitions.
-- Check duplicate handling.
-- Check chart readability on mobile.
-- Verify that no annotation creates an unsupported trading signal.
-- Verify display filtering does not change analytical detection.
+- Test EURUSD M5, M15, H1, H4 and D1.
+- Validate detection accuracy and lifecycle transitions.
+- Test duplicate handling and bounded active collections.
+- Test connected, disconnected and reconnecting states.
+- Check mobile chart readability.
+- Confirm display filtering never changes analytical detection or qualification.
+- Confirm stale data cannot create a fresh signal or paper trade.
 
----
+## 20. Final principle
 
-## 20. Final Principle
+Every strategy communicates its independently derived findings through one shared annotation system. TensoFx preserves valid analytical evidence internally while its single intelligent chart display presents only relevant setup components and important risk information. Historical and stale information remains distinguishable from fresh market information.
 
-Every strategy should communicate what it recognises through one shared chart annotation system.
-
-TensoFx must preserve all valid analytical evidence while displaying only what is relevant to the selected chart mode.
-
-The default chart should prioritise qualified setups, relevant supporting evidence and important risk levels.
-
-Advanced Analysis mode should allow inspection of the broader market evidence.
-
-Historical and stale information must remain distinguishable from fresh market information.
-
-Most importantly, a detected concept is not a qualified setup, a qualified setup is not a confirmed entry, and a confirmed analytical entry is not a guarantee of profit.
+A detected concept is not a qualified setup; a qualified setup is not a confirmed entry; and a confirmed analytical entry is not a guarantee of profit.
