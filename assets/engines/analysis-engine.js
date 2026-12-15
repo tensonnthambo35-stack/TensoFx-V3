@@ -1,7 +1,8 @@
+
 /*
  * TensoFX V4 — Deterministic Analysis Engine
- * Phase 2.1: Analysis Foundation
- * Version: 1.2.0
+ * Phase 2.3: Setup and Annotation Integration
+ * Version: 1.3.0
  *
  * Improvements:
  * - Candle-based freshness validation.
@@ -28,31 +29,16 @@
     return;
   }
 
-  const VERSION = '1.2.0';
-  const SCHEMA_VERSION = '1.2';
+  const VERSION = '1.3.0';
+  const SCHEMA_VERSION = '1.3';
 
   const CONFIG = Object.freeze({
-    // EURUSD is the only active instrument in the initial release.
-    // Keep this configuration extensible for future instrument activation.
-    symbols: Object.freeze([
-      'EURUSD'
-    ]),
-
-    timeframes: Object.freeze([
-      'M5',
-      'M15',
-      'H1',
-      'H4',
-      'D1'
-    ]),
-
+    symbols: Object.freeze(['EURUSD']),
+    timeframes: Object.freeze(['M5', 'M15', 'H1', 'H4', 'D1']),
     timezone: 'Africa/Blantyre',
     timezoneLabel: 'CAT',
     utcOffset: '+02:00',
-
-    // Accept up to 2,000 validated candles for deeper historical analysis.
     maxCandles: 2000,
-
     receiptFreshnessLimitSeconds: 180,
 
     candleFreshnessLimits: Object.freeze({
@@ -64,25 +50,10 @@
     }),
 
     sessions: Object.freeze({
-      SYDNEY: Object.freeze({
-        open: 0,
-        close: 540
-      }),
-
-      TOKYO: Object.freeze({
-        open: 120,
-        close: 660
-      }),
-
-      LONDON: Object.freeze({
-        open: 600,
-        close: 1140
-      }),
-
-      NEW_YORK: Object.freeze({
-        open: 900,
-        close: 1440
-      })
+      SYDNEY: Object.freeze({ open: 0, close: 540 }),
+      TOKYO: Object.freeze({ open: 120, close: 660 }),
+      LONDON: Object.freeze({ open: 600, close: 1140 }),
+      NEW_YORK: Object.freeze({ open: 900, close: 1440 })
     }),
 
     weeklyOpenDay: 1,
@@ -105,6 +76,41 @@
     'HIGH'
   ]);
 
+  const SETUP_STATUSES = [
+    'UNAVAILABLE',
+    'FORMING',
+    'QUALIFIED',
+    'INVALIDATED',
+    'EXPIRED'
+  ];
+
+  const ENTRY_STATUSES = [
+    'NOT_READY',
+    'WATCHING',
+    'READY',
+    'CONFIRMED',
+    'INVALIDATED'
+  ];
+
+  const ANNOTATION_GEOMETRIES = [
+    'LINE',
+    'ZONE',
+    'MARKER',
+    'RANGE',
+    'TRENDLINE'
+  ];
+
+  const ANNOTATION_STATUSES = [
+    'DETECTED',
+    'CANDIDATE',
+    'QUALIFIED',
+    'PARTIALLY_MITIGATED',
+    'MIDPOINT_REACHED',
+    'FULLY_MITIGATED',
+    'INVALIDATED',
+    'EXPIRED'
+  ];
+
   const LEVEL_TYPES = Object.freeze([
     'SUPPORT',
     'RESISTANCE',
@@ -118,35 +124,10 @@
   ]);
 
   const MARKET_CONTEXT_OPTIONS = Object.freeze({
-    trend: [
-      'UP',
-      'DOWN',
-      'RANGING',
-      'UNASSESSED'
-    ],
-
-    structure: [
-      'BULLISH',
-      'BEARISH',
-      'RANGING',
-      'UNASSESSED'
-    ],
-
-    volatility: [
-      'LOW',
-      'NORMAL',
-      'HIGH',
-      'UNASSESSED'
-    ],
-
-    session: [
-      'ASIA',
-      'LONDON',
-      'NEW_YORK',
-      'OVERLAP',
-      'OFF_SESSION',
-      'UNASSESSED'
-    ]
+    trend: ['UP', 'DOWN', 'RANGING', 'UNASSESSED'],
+    structure: ['BULLISH', 'BEARISH', 'RANGING', 'UNASSESSED'],
+    volatility: ['LOW', 'NORMAL', 'HIGH', 'UNASSESSED'],
+    session: ['ASIA', 'LONDON', 'NEW_YORK', 'OVERLAP', 'OFF_SESSION', 'UNASSESSED']
   });
 
   const WEEKDAYS = Object.freeze({
@@ -389,15 +370,10 @@
 
     return {
       status: weekly.status,
-
       reason: weekly.reason,
-
       timezone: CONFIG.timezoneLabel,
-
       local_time: clock.time,
-
       weekday: clock.weekday,
-
       active_sessions: activeSessions,
 
       session_label:
@@ -542,7 +518,7 @@
 
           continue;
         }
-
+        
         bar.spread = candle.spread;
       }
 
@@ -706,36 +682,23 @@
 
     if (!receiptIsFresh && !candleIsFresh) {
       status = 'STALE';
-
-      reason =
-        'Both Worker receipt time and candle data are stale.';
+      reason = 'Both Worker receipt time and candle data are stale.';
     } else if (!receiptIsFresh) {
       status = 'STALE';
-
-      reason =
-        'Worker has not reported a recent data update.';
+      reason = 'Worker has not reported a recent data update.';
     } else if (!candleIsFresh) {
       status = 'STALE';
-
-      reason =
-        'Latest candle is older than the allowed timeframe threshold.';
+      reason = 'Latest candle is older than the allowed timeframe threshold.';
     }
 
     return {
       status,
       reason,
-
       ageSeconds: Math.floor(safeCandleAge),
-
       candleAgeSeconds: Math.floor(safeCandleAge),
-
       receiptAgeSeconds: Math.floor(safeReceiptAge),
-
       maxCandleAgeSeconds: candleLimit,
-
-      maxReceiptAgeSeconds:
-        CONFIG.receiptFreshnessLimitSeconds,
-
+      maxReceiptAgeSeconds: CONFIG.receiptFreshnessLimitSeconds,
       market
     };
   }
@@ -753,10 +716,8 @@
     return {
       schema_version: SCHEMA_VERSION,
       engine_version: VERSION,
-
       symbol,
       timeframe,
-
       generated_at: new Date().toISOString(),
 
       data: {
@@ -780,7 +741,6 @@
       },
 
       market_context: createEmptyContext(),
-
       bias: 'NEUTRAL',
       decision: 'WAIT',
       evidence_quality: 'INSUFFICIENT',
@@ -788,6 +748,8 @@
       evidence: [],
       levels: [],
       invalidation: [],
+      setups: [],
+      annotations: [],
 
       modules: {
         registered: [],
@@ -797,7 +759,6 @@
       },
 
       module_results: [],
-
       warnings: []
     };
   }
@@ -839,12 +800,7 @@
     }
 
     const code = cleanText(item.code, 80);
-
-    const description = cleanText(
-      item.description,
-      500
-    );
-
+    const description = cleanText(item.description, 500);
     const direction = item.direction;
     const strength = item.strength;
 
@@ -921,10 +877,7 @@
       return null;
     }
 
-    const description = cleanText(
-      item.description,
-      500
-    );
+    const description = cleanText(item.description, 500);
 
     if (!description) {
       return null;
@@ -944,6 +897,320 @@
     }
 
     return invalidation;
+  }
+
+  function normaliseStringList(value, maxItems = 30, maxLength = 160) {
+    if (value === undefined) return [];
+    if (!Array.isArray(value)) return null;
+
+    const output = [];
+
+    for (const item of value.slice(0, maxItems)) {
+      const text = cleanText(item, maxLength);
+
+      if (!text) return null;
+
+      output.push(text);
+    }
+
+    return output;
+  }
+
+  function normaliseSetup(item, moduleName, context) {
+    if (!isPlainObject(item)) return null;
+
+    const setupId = cleanText(item.setup_id, 120);
+    const timeframe = item.timeframe || context.timeframe;
+
+    if (
+      !setupId ||
+      !DIRECTIONS.includes(item.direction) ||
+      !SETUP_STATUSES.includes(item.status) ||
+      timeframe !== context.timeframe
+    ) return null;
+
+    const ci = item.conditions === undefined ? {} : item.conditions;
+    const ei = item.entry === undefined ? {} : item.entry;
+
+    if (!isPlainObject(ci) || !isPlainObject(ei)) return null;
+
+    const conditions = {};
+
+    for (const key of ['required', 'passed', 'failed', 'unknown']) {
+      const values = normaliseStringList(ci[key], 40, 200);
+
+      if (values === null) return null;
+
+      conditions[key] = values;
+    }
+
+    const entryStatus = ei.status === undefined
+      ? 'NOT_READY'
+      : ei.status;
+
+    if (!ENTRY_STATUSES.includes(entryStatus)) return null;
+
+    const entry = {
+      status: entryStatus,
+      trigger: null,
+      zone: null
+    };
+
+    if (ei.trigger !== undefined && ei.trigger !== null) {
+      entry.trigger = cleanText(ei.trigger, 300);
+
+      if (!entry.trigger) return null;
+    }
+
+    if (ei.zone !== undefined && ei.zone !== null) {
+      if (!isPlainObject(ei.zone)) return null;
+
+      const upper = ei.zone.upper_price;
+      const lower = ei.zone.lower_price;
+
+      if (
+        !isPositiveNumber(upper) ||
+        !isPositiveNumber(lower) ||
+        upper < lower
+      ) return null;
+
+      entry.zone = {
+        upper_price: upper,
+        lower_price: lower
+      };
+    }
+
+    const invalidation = normaliseStringList(item.invalidation, 30, 300);
+    const evidenceIds = normaliseStringList(item.evidence_ids, 50, 120);
+    const supportingConcepts = normaliseStringList(item.supporting_concepts, 30, 120);
+
+    if (
+      invalidation === null ||
+      evidenceIds === null ||
+      supportingConcepts === null
+    ) return null;
+
+    return {
+      setup_id: setupId,
+      strategy_id: moduleName,
+      direction: item.direction,
+      status: item.status,
+      timeframe,
+      conditions,
+      entry,
+      invalidation,
+      evidence_ids: evidenceIds,
+      supporting_concepts: supportingConcepts
+    };
+  }
+
+  function normaliseAnnotation(item, moduleName, context) {
+    if (!isPlainObject(item)) return null;
+
+    const annotationId = cleanText(item.annotation_id, 160);
+    const conceptId = cleanText(item.concept_id, 80);
+    const label = cleanText(item.label, 160);
+
+    const geometry = typeof item.geometry === 'string'
+      ? item.geometry.toUpperCase()
+      : '';
+
+    if (
+      !annotationId ||
+      !conceptId ||
+      !label ||
+      item.symbol !== context.symbol ||
+      item.timeframe !== context.timeframe ||
+      !ANNOTATION_GEOMETRIES.includes(geometry) ||
+      !DIRECTIONS.includes(item.direction) ||
+      !ANNOTATION_STATUSES.includes(item.status) ||
+      !isPlainObject(item.coordinates)
+    ) return null;
+
+    const c = item.coordinates;
+    const coords = {};
+
+    const candleTimes = new Set(
+      context.bars.map(bar => bar.time)
+    );
+
+    const validTime = value =>
+      Number.isInteger(value) && candleTimes.has(value);
+
+    const validEnd = () =>
+      c.end_time === undefined ||
+      c.end_time === null ||
+      (
+        validTime(c.end_time) &&
+        c.end_time >= c.start_time
+      );
+
+    if (geometry === 'LINE') {
+      if (
+        !validTime(c.start_time) ||
+        !validEnd() ||
+        !isPositiveNumber(c.price)
+      ) return null;
+
+      Object.assign(coords, {
+        start_time: c.start_time,
+        end_time: c.end_time ?? null,
+        price: c.price
+      });
+
+    } else if (geometry === 'ZONE' || geometry === 'RANGE') {
+      if (
+        !validTime(c.start_time) ||
+        !validEnd() ||
+        !isPositiveNumber(c.upper_price) ||
+        !isPositiveNumber(c.lower_price) ||
+        c.upper_price < c.lower_price
+      ) return null;
+
+      Object.assign(coords, {
+        start_time: c.start_time,
+        end_time: c.end_time ?? null,
+        upper_price: c.upper_price,
+        lower_price: c.lower_price
+      });
+
+    } else if (geometry === 'MARKER') {
+      if (
+        !validTime(c.time) ||
+        !isPositiveNumber(c.price)
+      ) return null;
+
+      Object.assign(coords, {
+        time: c.time,
+        price: c.price
+      });
+
+    } else if (geometry === 'TRENDLINE') {
+      if (
+        !validTime(c.start_time) ||
+        !validTime(c.end_time) ||
+        c.end_time <= c.start_time ||
+        !isPositiveNumber(c.start_price) ||
+        !isPositiveNumber(c.end_price)
+      ) return null;
+
+      Object.assign(coords, {
+        start_time: c.start_time,
+        end_time: c.end_time,
+        start_price: c.start_price,
+        end_price: c.end_price
+      });
+    }
+
+    const strategyIds = normaliseStringList(item.strategy_ids, 20, 80);
+    const evidenceIds = normaliseStringList(item.evidence_ids, 50, 120);
+
+    if (strategyIds === null || evidenceIds === null) return null;
+
+    if (!strategyIds.includes(moduleName)) {
+      strategyIds.push(moduleName);
+    }
+
+    const explanation = item.explanation === undefined
+      ? {}
+      : item.explanation;
+
+    if (!isPlainObject(explanation)) return null;
+
+    const summary = cleanText(explanation.summary, 500);
+
+    const detectionReason = normaliseStringList(
+      explanation.detection_reason,
+      30,
+      300
+    );
+
+    if (!summary || detectionReason === null) return null;
+
+    let invalidationReason = null;
+
+    if (
+      explanation.invalidation_reason !== undefined &&
+      explanation.invalidation_reason !== null
+    ) {
+      invalidationReason = cleanText(
+        explanation.invalidation_reason,
+        300
+      );
+
+      if (!invalidationReason) return null;
+    }
+
+    const result = {
+      annotation_id: annotationId,
+      concept_id: conceptId,
+      label,
+      symbol: context.symbol,
+      timeframe: context.timeframe,
+      geometry,
+      direction: item.direction,
+      status: item.status,
+      coordinates: coords,
+      strategy_ids: strategyIds,
+      evidence_ids: evidenceIds,
+
+      explanation: {
+        summary,
+        detection_reason: detectionReason,
+        invalidation_reason: invalidationReason
+      },
+
+      created_at: null,
+      updated_at: null
+    };
+
+    for (const key of ['created_at', 'updated_at']) {
+      if (item[key] !== undefined && item[key] !== null) {
+        if (
+          typeof item[key] !== 'string' ||
+          !Number.isFinite(Date.parse(item[key]))
+        ) return null;
+
+        result[key] = new Date(
+          Date.parse(item[key])
+        ).toISOString();
+      }
+    }
+
+    return result;
+  }
+
+  function mergeAnnotations(items) {
+    const merged = new Map();
+
+    for (const item of items) {
+      const current = merged.get(item.annotation_id);
+
+      if (!current) {
+        merged.set(item.annotation_id, {
+          ...item,
+          strategy_ids: [...item.strategy_ids],
+          evidence_ids: [...item.evidence_ids]
+        });
+
+      } else {
+        current.strategy_ids = [
+          ...new Set([
+            ...current.strategy_ids,
+            ...item.strategy_ids
+          ])
+        ];
+
+        current.evidence_ids = [
+          ...new Set([
+            ...current.evidence_ids,
+            ...item.evidence_ids
+          ])
+        ];
+      }
+    }
+
+    return [...merged.values()];
   }
 
   function normaliseMarketContext(
@@ -993,6 +1260,7 @@
     return updated;
   }
 
+   
   /*
    * Execute modules independently.
    *
@@ -1017,6 +1285,8 @@
     const evidence = [];
     const levels = [];
     const invalidation = [];
+    const setups = [];
+    const annotations = [];
 
     const warnings = [];
 
@@ -1053,19 +1323,16 @@
         const moduleEvidence = [];
         const moduleLevels = [];
         const moduleInvalidation = [];
+        const moduleSetups = [];
+        const moduleAnnotations = [];
         const moduleWarnings = [];
 
         if (!contextOnly && output.evidence !== undefined) {
           if (!Array.isArray(output.evidence)) {
-            moduleWarnings.push(
-              'Evidence must be an array.'
-            );
+            moduleWarnings.push('Evidence must be an array.');
           } else {
             for (const item of output.evidence) {
-              const normalised = normaliseEvidence(
-                item,
-                name
-              );
+              const normalised = normaliseEvidence(item, name);
 
               if (normalised) {
                 moduleEvidence.push(normalised);
@@ -1080,15 +1347,10 @@
 
         if (!contextOnly && output.levels !== undefined) {
           if (!Array.isArray(output.levels)) {
-            moduleWarnings.push(
-              'Levels must be an array.'
-            );
+            moduleWarnings.push('Levels must be an array.');
           } else {
             for (const item of output.levels) {
-              const normalised = normaliseLevel(
-                item,
-                name
-              );
+              const normalised = normaliseLevel(item, name);
 
               if (normalised) {
                 moduleLevels.push(normalised);
@@ -1103,19 +1365,52 @@
 
         if (!contextOnly && output.invalidation !== undefined) {
           if (!Array.isArray(output.invalidation)) {
-            moduleWarnings.push(
-              'Invalidation must be an array.'
-            );
+            moduleWarnings.push('Invalidation must be an array.');
           } else {
             for (const item of output.invalidation) {
-              const normalised =
-                normaliseInvalidation(item, name);
+              const normalised = normaliseInvalidation(item, name);
 
               if (normalised) {
                 moduleInvalidation.push(normalised);
               } else {
                 moduleWarnings.push(
                   'An invalid invalidation condition was ignored.'
+                );
+              }
+            }
+          }
+        }
+
+        if (!contextOnly && output.setups !== undefined) {
+          if (!Array.isArray(output.setups)) {
+            moduleWarnings.push('Setups must be an array.');
+          } else {
+            for (const item of output.setups) {
+              const normalised = normaliseSetup(item, name, context);
+
+              if (normalised) {
+                moduleSetups.push(normalised);
+              } else {
+                moduleWarnings.push(
+                  'An invalid setup record was ignored.'
+                );
+              }
+            }
+          }
+        }
+
+        if (!contextOnly && output.annotations !== undefined) {
+          if (!Array.isArray(output.annotations)) {
+            moduleWarnings.push('Annotations must be an array.');
+          } else {
+            for (const item of output.annotations) {
+              const normalised = normaliseAnnotation(item, name, context);
+
+              if (normalised) {
+                moduleAnnotations.push(normalised);
+              } else {
+                moduleWarnings.push(
+                  'An invalid annotation was ignored.'
                 );
               }
             }
@@ -1158,17 +1453,23 @@
         evidence.push(...moduleEvidence);
         levels.push(...moduleLevels);
         invalidation.push(...moduleInvalidation);
+        setups.push(...moduleSetups);
+        annotations.push(...moduleAnnotations);
 
         results.push({
           name,
           status: 'ANALYZED',
+
           analysis_mode: contextOnly
             ? 'HISTORICAL_CONTEXT_ONLY'
             : 'LIVE_ELIGIBLE',
+
           bias,
           evidence: moduleEvidence,
           levels: moduleLevels,
           invalidation: moduleInvalidation,
+          setups: moduleSetups,
+          annotations: moduleAnnotations,
           notes,
           warnings: moduleWarnings
         });
@@ -1210,6 +1511,8 @@
       evidence,
       levels,
       invalidation,
+      setups,
+      annotations: mergeAnnotations(annotations),
       marketContext,
       warnings
     };
@@ -1247,14 +1550,12 @@
     if (!validation.valid) {
       result.data.status = 'INVALID';
       result.warnings.push(...validation.issues);
-
       result.market = assessMarketSession();
 
       return result;
     }
 
     const bars = validation.bars;
-
     const market = assessMarketSession();
 
     const freshness = assessFreshness(
@@ -1275,17 +1576,10 @@
     result.data = {
       source: 'TensoFxBridge',
       status: 'VALIDATED',
-
       freshness: freshness.status,
-
       age_seconds: freshness.ageSeconds,
-
-      candle_age_seconds:
-        freshness.candleAgeSeconds,
-
-      receipt_age_seconds:
-        freshness.receiptAgeSeconds,
-
+      candle_age_seconds: freshness.candleAgeSeconds,
+      receipt_age_seconds: freshness.receiptAgeSeconds,
       candle_count: bars.length,
 
       first_candle_at: new Date(
@@ -1362,6 +1656,8 @@
     result.evidence = moduleRun.evidence;
     result.levels = moduleRun.levels;
     result.invalidation = moduleRun.invalidation;
+    result.setups = moduleRun.setups;
+    result.annotations = moduleRun.annotations;
 
     result.market_context = moduleRun.marketContext;
 
@@ -1399,14 +1695,10 @@
     config: CONFIG,
 
     validateCandles,
-
     assessFreshness,
-
     assessMarketSession,
-
     registerModule,
     unregisterModule,
-
     analyze,
 
     getRegisteredModules() {
@@ -1419,3 +1711,4 @@
   );
 
 })();
+     
