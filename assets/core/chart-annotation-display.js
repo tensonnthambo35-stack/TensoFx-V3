@@ -1,13 +1,13 @@
-
 (() => {
   'use strict';
 
   /*
    * TensoFx — Chart Annotation Display Controller
-   * Version: 1.0.0
+   * Version: 1.1.0
    *
-   * Separates annotation visibility from detection.
-   * Does not modify strategy evidence or generate trade signals.
+   * Separates annotation visibility from analytical evidence.
+   * The complete analysis annotation collection is never modified.
+   * Only the chart's displayed annotations are filtered.
    */
 
   const MODES = {
@@ -17,6 +17,8 @@
 
   let displayMode = MODES.SETUP;
   let lastFreshAnnotations = [];
+  let lastFreshSymbol = null;
+  let lastFreshTimeframe = null;
   let isStale = false;
 
   const style = document.createElement('style');
@@ -96,9 +98,8 @@
   function visibleInSetupMode(item) {
     const importance = getImportance(item);
     const relevance = getRelevance(item);
-    const associated = hasSetupAssociation(item);
 
-    if (!associated) return false;
+    if (!hasSetupAssociation(item)) return false;
 
     if (importance === 'CRITICAL') return true;
 
@@ -114,14 +115,39 @@
     return false;
   }
 
-  function getVisibleAnnotations() {
-    if (displayMode === MODES.ADVANCED) {
-      return lastFreshAnnotations.slice();
+  function getAnnotationsForCurrentChart() {
+    const chart = window.TensoFxChart;
+
+    if (!chart || typeof chart.getState !== 'function') {
+      return [];
+    }
+
+    const state = chart.getState();
+
+    if (!state) return [];
+
+    if (
+      state.symbol !== lastFreshSymbol ||
+      state.timeframe !== lastFreshTimeframe
+    ) {
+      return [];
     }
 
     return lastFreshAnnotations.filter(
-      visibleInSetupMode
+      item =>
+        item.symbol === state.symbol &&
+        item.timeframe === state.timeframe
     );
+  }
+
+  function getVisibleAnnotations() {
+    const annotations = getAnnotationsForCurrentChart();
+
+    if (displayMode === MODES.ADVANCED) {
+      return annotations.slice();
+    }
+
+    return annotations.filter(visibleInSetupMode);
   }
 
   function renderAnnotations() {
@@ -142,6 +168,7 @@
           button.dataset.tensofxAnnotationMode === displayMode;
 
         button.classList.toggle('active', active);
+
         button.setAttribute(
           'aria-pressed',
           active ? 'true' : 'false'
@@ -154,6 +181,7 @@
       .querySelectorAll('.tensofx-annotation-stale')
       .forEach(indicator => {
         indicator.classList.toggle('visible', isStale);
+
         indicator.textContent = isStale
           ? 'STALE — Historical annotations retained; wait for fresh analysis.'
           : '';
@@ -172,7 +200,10 @@
   function createControls() {
     const toolbar = document.querySelector('.chart-toolbar');
 
-    if (!toolbar || toolbar.querySelector('.tensofx-annotation-controls')) {
+    if (
+      !toolbar ||
+      toolbar.querySelector('.tensofx-annotation-controls')
+    ) {
       return;
     }
 
@@ -181,12 +212,14 @@
     controls.className = 'tensofx-annotation-controls';
 
     controls.innerHTML = `
-      <button type="button"
+      <button
+        type="button"
         data-tensofx-annotation-mode="SETUP">
         Setup Focus
       </button>
 
-      <button type="button"
+      <button
+        type="button"
         data-tensofx-annotation-mode="ADVANCED">
         Advanced
       </button>
@@ -206,7 +239,10 @@
 
     const chartHost = document.querySelector('.chart-placeholder');
 
-    if (chartHost && !chartHost.querySelector('.tensofx-annotation-stale')) {
+    if (
+      chartHost &&
+      !chartHost.querySelector('.tensofx-annotation-stale')
+    ) {
       const indicator = document.createElement('div');
 
       indicator.className = 'tensofx-annotation-stale';
@@ -229,9 +265,11 @@
   }
 
   /*
-   * Capture phase runs before the chart engine's normal
-   * analysis listener. This allows display filtering without
-   * changing the analysis engine or strategy modules.
+   * CAPTURE PHASE
+   *
+   * The chart engine has already registered its normal
+   * analysis listener. This capture listener stores the
+   * original fresh annotations without modifying them.
    */
 
   window.addEventListener(
@@ -246,29 +284,45 @@
       if (freshness !== 'FRESH') {
         isStale = true;
 
-        result.annotations = getVisibleAnnotations();
-
         updateStaleIndicator();
         return;
       }
 
-      if (Array.isArray(result.annotations)) {
-        lastFreshAnnotations = result.annotations.filter(
-          item =>
-            item &&
-            typeof item === 'object' &&
-            item.symbol === result.symbol &&
-            item.timeframe === result.timeframe
-        );
-      }
+      lastFreshSymbol = result.symbol || null;
+      lastFreshTimeframe = result.timeframe || null;
+
+      lastFreshAnnotations = Array.isArray(result.annotations)
+        ? result.annotations.filter(
+            item =>
+              item &&
+              typeof item === 'object' &&
+              item.symbol === lastFreshSymbol &&
+              item.timeframe === lastFreshTimeframe
+          )
+        : [];
 
       isStale = false;
-
-      result.annotations = getVisibleAnnotations();
 
       updateStaleIndicator();
     },
     true
+  );
+
+  /*
+   * NORMAL EVENT PHASE
+   *
+   * The chart engine processes the complete analysis first.
+   * This listener then applies display-only filtering through
+   * the chart's existing public API.
+   *
+   * result.annotations remains unchanged.
+   */
+
+  window.addEventListener(
+    'tensofx:analysis-updated',
+    () => {
+      renderAnnotations();
+    }
   );
 
   window.addEventListener('offline', () => {
@@ -279,8 +333,8 @@
 
   window.addEventListener('online', () => {
     /*
-     * Do not declare data fresh merely because internet
-     * connectivity has returned. Wait for fresh analysis.
+     * Internet connectivity returning does not prove
+     * that fresh market data has arrived.
      */
     isStale = true;
 
@@ -292,10 +346,13 @@
 
     getState() {
       return {
+        version: '1.1.0',
         mode: displayMode,
         stale: isStale,
         storedAnnotations: lastFreshAnnotations.length,
-        visibleAnnotations: getVisibleAnnotations().length
+        visibleAnnotations: getVisibleAnnotations().length,
+        symbol: lastFreshSymbol,
+        timeframe: lastFreshTimeframe
       };
     }
   };
@@ -311,6 +368,6 @@
   }
 
   console.info(
-    'TensoFx annotation display controller initialised.'
+    'TensoFx annotation display controller v1.1.0 initialised.'
   );
 })();
