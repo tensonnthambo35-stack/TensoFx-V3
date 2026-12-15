@@ -1,4 +1,3 @@
-
 /*
  * TensoFX V4 — Deterministic Analysis Engine
  * Phase 2.3: Setup and Annotation Integration
@@ -109,6 +108,20 @@
     'FULLY_MITIGATED',
     'INVALIDATED',
     'EXPIRED'
+  ];
+
+  const ANNOTATION_IMPORTANCE = [
+    'LOW',
+    'MEDIUM',
+    'HIGH',
+    'CRITICAL'
+  ];
+
+  const SETUP_RELEVANCE = [
+    'NONE',
+    'SUPPORTING',
+    'PRIMARY',
+    'INVALIDATION'
   ];
 
   const LEVEL_TYPES = Object.freeze([
@@ -518,7 +531,7 @@
 
           continue;
         }
-        
+
         bar.spread = candle.spread;
       }
 
@@ -572,8 +585,7 @@
       issues
     };
   }
-
-  function assessFreshness(
+   function assessFreshness(
     receivedAt,
     latestCandleTime,
     timeframe,
@@ -993,6 +1005,7 @@
     return {
       setup_id: setupId,
       strategy_id: moduleName,
+      symbol: context.symbol,
       direction: item.direction,
       status: item.status,
       timeframe,
@@ -1002,6 +1015,61 @@
       evidence_ids: evidenceIds,
       supporting_concepts: supportingConcepts
     };
+  }
+   function normaliseMetadataValue(value, depth = 0) {
+    if (depth > 5) return null;
+
+    if (
+      value === null ||
+      typeof value === 'boolean'
+    ) {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      return value.length <= 500
+        ? value
+        : value.slice(0, 500);
+    }
+
+    if (typeof value === 'number') {
+      return Number.isFinite(value)
+        ? value
+        : null;
+    }
+
+    if (Array.isArray(value)) {
+      return value
+        .slice(0, 30)
+        .map(item => normaliseMetadataValue(item, depth + 1));
+    }
+
+    if (!isPlainObject(value)) {
+      return null;
+    }
+
+    const output = {};
+
+    for (const [key, item] of Object.entries(value).slice(0, 30)) {
+      if (
+        key === '__proto__' ||
+        key === 'prototype' ||
+        key === 'constructor'
+      ) {
+        continue;
+      }
+
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(key)) {
+        continue;
+      }
+
+      output[key] = normaliseMetadataValue(
+        item,
+        depth + 1
+      );
+    }
+
+    return output;
   }
 
   function normaliseAnnotation(item, moduleName, context) {
@@ -1104,8 +1172,13 @@
 
     const strategyIds = normaliseStringList(item.strategy_ids, 20, 80);
     const evidenceIds = normaliseStringList(item.evidence_ids, 50, 120);
+    const setupIds = normaliseStringList(item.setup_ids, 30, 120);
 
-    if (strategyIds === null || evidenceIds === null) return null;
+    if (
+      strategyIds === null ||
+      evidenceIds === null ||
+      setupIds === null
+    ) return null;
 
     if (!strategyIds.includes(moduleName)) {
       strategyIds.push(moduleName);
@@ -1125,7 +1198,17 @@
       300
     );
 
-    if (!summary || detectionReason === null) return null;
+    const qualificationReason = normaliseStringList(
+      explanation.qualification_reason,
+      30,
+      300
+    );
+
+    if (
+      !summary ||
+      detectionReason === null ||
+      qualificationReason === null
+    ) return null;
 
     let invalidationReason = null;
 
@@ -1152,17 +1235,39 @@
       status: item.status,
       coordinates: coords,
       strategy_ids: strategyIds,
+      setup_ids: setupIds,
       evidence_ids: evidenceIds,
 
       explanation: {
         summary,
         detection_reason: detectionReason,
+        qualification_reason: qualificationReason,
         invalidation_reason: invalidationReason
       },
 
       created_at: null,
       updated_at: null
     };
+
+    if (ANNOTATION_IMPORTANCE.includes(item.importance)) {
+      result.importance = item.importance;
+    }
+
+    if (ANNOTATION_STATUSES.includes(item.lifecycle)) {
+      result.lifecycle = item.lifecycle;
+    }
+
+    if (SETUP_RELEVANCE.includes(item.setup_relevance)) {
+      result.setup_relevance = item.setup_relevance;
+    }
+
+    if (isPlainObject(item.display)) {
+      result.display = normaliseMetadataValue(item.display);
+    }
+
+    if (isPlainObject(item.market_data)) {
+      result.market_data = normaliseMetadataValue(item.market_data);
+    }
 
     for (const key of ['created_at', 'updated_at']) {
       if (item[key] !== undefined && item[key] !== null) {
@@ -1183,6 +1288,19 @@
   function mergeAnnotations(items) {
     const merged = new Map();
 
+    const importanceRank = {
+      LOW: 1,
+      MEDIUM: 2,
+      HIGH: 3,
+      CRITICAL: 4
+    };
+
+    const terminalLifecycles = [
+      'INVALIDATED',
+      'EXPIRED',
+      'FULLY_MITIGATED'
+    ];
+
     for (const item of items) {
       const current = merged.get(item.annotation_id);
 
@@ -1190,21 +1308,90 @@
         merged.set(item.annotation_id, {
           ...item,
           strategy_ids: [...item.strategy_ids],
-          evidence_ids: [...item.evidence_ids]
+          setup_ids: [...(item.setup_ids || [])],
+          evidence_ids: [...item.evidence_ids],
+          display: item.display
+            ? { ...item.display }
+            : undefined,
+          market_data: item.market_data
+            ? { ...item.market_data }
+            : undefined
         });
 
-      } else {
-        current.strategy_ids = [
-          ...new Set([
-            ...current.strategy_ids,
-            ...item.strategy_ids
-          ])
-        ];
+        continue;
+      }
 
-        current.evidence_ids = [
+      current.strategy_ids = [
+        ...new Set([
+          ...current.strategy_ids,
+          ...item.strategy_ids
+        ])
+      ];
+
+      current.setup_ids = [
+        ...new Set([
+          ...(current.setup_ids || []),
+          ...(item.setup_ids || [])
+        ])
+      ];
+
+      current.evidence_ids = [
+        ...new Set([
+          ...current.evidence_ids,
+          ...item.evidence_ids
+        ])
+      ];
+
+      if (
+        importanceRank[item.importance] >
+        importanceRank[current.importance]
+      ) {
+        current.importance = item.importance;
+      }
+
+      if (
+        terminalLifecycles.includes(item.lifecycle) ||
+        !current.lifecycle
+      ) {
+        if (item.lifecycle) {
+          current.lifecycle = item.lifecycle;
+        }
+      }
+
+      if (
+        item.setup_relevance &&
+        (
+          !current.setup_relevance ||
+          current.setup_relevance === 'NONE' ||
+          item.setup_relevance === 'INVALIDATION' ||
+          item.setup_relevance === 'PRIMARY'
+        )
+      ) {
+        current.setup_relevance = item.setup_relevance;
+      }
+
+      if (item.display) {
+        current.display = {
+          ...(current.display || {}),
+          ...item.display
+        };
+      }
+
+      if (item.market_data) {
+        current.market_data = {
+          ...(current.market_data || {}),
+          ...item.market_data
+        };
+      }
+
+      if (
+        item.explanation &&
+        item.explanation.qualification_reason
+      ) {
+        current.explanation.qualification_reason = [
           ...new Set([
-            ...current.evidence_ids,
-            ...item.evidence_ids
+            ...(current.explanation.qualification_reason || []),
+            ...item.explanation.qualification_reason
           ])
         ];
       }
@@ -1212,7 +1399,6 @@
 
     return [...merged.values()];
   }
-
   function normaliseMarketContext(
     input,
     current,
@@ -1260,7 +1446,6 @@
     return updated;
   }
 
-   
   /*
    * Execute modules independently.
    *
@@ -1710,5 +1895,4 @@
     `TensoFX Analysis Engine v${VERSION} initialised.`
   );
 
-})();
-     
+})();  
