@@ -1,128 +1,141 @@
+
 (() => {
   'use strict';
 
   /*
-   * TensoFx — Chart Annotation Display Controller
-   * Version: 1.1.0
+   * TensoFx — Intelligent Chart Annotation Display
+   * Version: 1.2.0
    *
-   * Separates annotation visibility from analytical evidence.
-   * The complete analysis annotation collection is never modified.
-   * Only the chart's displayed annotations are filtered.
+   * Responsibilities:
+   * - Preserve the complete fresh annotation collection.
+   * - Associate annotations with relevant developing or
+   *   qualified setups using shared evidence.
+   * - Display only relevant setup-associated annotations.
+   * - Retain historical annotations during data interruptions.
+   * - Never modify the original analysis result.
+   *
+   * There is no Advanced Analysis display mode.
+   * There are no visible technical stale-data messages.
    */
 
-  const MODES = {
-    SETUP: 'SETUP',
-    ADVANCED: 'ADVANCED'
-  };
+  const VERSION = '1.2.0';
 
-  let displayMode = MODES.SETUP;
   let lastFreshAnnotations = [];
+  let lastFreshSetups = [];
+
   let lastFreshSymbol = null;
   let lastFreshTimeframe = null;
+
   let isStale = false;
 
-  const style = document.createElement('style');
-
-  style.textContent = `
-    .tensofx-annotation-controls {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 7px;
-      margin: 8px 0;
-    }
-
-    .tensofx-annotation-controls button {
-      border: 1px solid #34445a;
-      border-radius: 7px;
-      padding: 7px 11px;
-      background: #111e30;
-      color: #aebbd0;
-      font-size: 11px;
-      cursor: pointer;
-    }
-
-    .tensofx-annotation-controls button.active {
-      border-color: #54c99a;
-      background: #15382f;
-      color: #a4f0cf;
-    }
-
-    .tensofx-annotation-stale {
-      display: none;
-      margin: 5px 0;
-      padding: 6px 9px;
-      border: 1px solid #8b7541;
-      border-radius: 6px;
-      background: #332b19;
-      color: #f0cc79;
-      font-size: 11px;
-    }
-
-    .tensofx-annotation-stale.visible {
-      display: inline-block;
-    }
-  `;
-
-  document.head.appendChild(style);
-
-  function getImportance(item) {
-    return String(item.importance || 'LOW').toUpperCase();
+  function normaliseText(value) {
+    return String(value || '').trim().toUpperCase();
   }
 
-  function getRelevance(item) {
-    return String(
-      item.setup_relevance || 'NONE'
-    ).toUpperCase();
-  }
-
-  function hasSetupAssociation(item) {
-    const ids = Array.isArray(item.setup_ids)
-      ? item.setup_ids
-      : [];
-
-    if (ids.length === 0) return false;
-
-    const status = String(
-      item.status || 'DETECTED'
-    ).toUpperCase();
-
-    const relevance = getRelevance(item);
-
-    return (
-      ['QUALIFIED', 'ACTIVE'].includes(status) ||
-      ['PRIMARY', 'SUPPORTING', 'INVALIDATION'].includes(relevance)
+  function getFreshness(result) {
+    return normaliseText(
+      result?.data?.freshness ||
+      result?.data_status ||
+      result?.freshness ||
+      'UNKNOWN'
     );
   }
 
-  function visibleInSetupMode(item) {
-    const importance = getImportance(item);
-    const relevance = getRelevance(item);
-
-    if (!hasSetupAssociation(item)) return false;
-
-    if (importance === 'CRITICAL') return true;
-
-    if (importance === 'HIGH') return true;
-
-    if (
-      importance === 'MEDIUM' &&
-      ['PRIMARY', 'SUPPORTING'].includes(relevance)
-    ) {
-      return true;
-    }
-
-    return false;
-  }
-
-  function getAnnotationsForCurrentChart() {
+  function getCurrentChartState() {
     const chart = window.TensoFxChart;
 
     if (!chart || typeof chart.getState !== 'function') {
-      return [];
+      return null;
     }
 
-    const state = chart.getState();
+    return chart.getState() || null;
+  }
+
+  function getCurrentEvidenceIds(item) {
+    return Array.isArray(item?.evidence_ids)
+      ? item.evidence_ids.filter(
+          value => typeof value === 'string' && value.length > 0
+        )
+      : [];
+  }
+
+  function getSupportingConcepts(setup) {
+    return Array.isArray(setup?.supporting_concepts)
+      ? setup.supporting_concepts.map(normaliseText)
+      : [];
+  }
+
+  function isDisplayEligibleSetup(setup, symbol, timeframe) {
+    if (!setup || typeof setup !== 'object') {
+      return false;
+    }
+
+    if (
+      setup.timeframe !== timeframe ||
+      setup.status === 'INVALIDATED' ||
+      setup.status === 'EXPIRED'
+    ) {
+      return false;
+    }
+
+    const status = normaliseText(setup.status);
+
+    return (
+      status === 'FORMING' ||
+      status === 'QUALIFIED'
+    );
+  }
+
+  /*
+   * Match an annotation to a setup using evidence references
+   * or an explicitly listed supporting concept.
+   *
+   * No setup association is invented when neither relationship
+   * is present.
+   */
+
+  function findRelatedSetups(annotation) {
+    const annotationEvidence = getCurrentEvidenceIds(annotation);
+    const related = [];
+
+    for (const setup of lastFreshSetups) {
+      if (
+        !isDisplayEligibleSetup(
+          setup,
+          lastFreshSymbol,
+          lastFreshTimeframe
+        )
+      ) {
+        continue;
+      }
+
+      const setupEvidence = getCurrentEvidenceIds(setup);
+
+      const sharedEvidence = annotationEvidence.some(
+        id => setupEvidence.includes(id)
+      );
+
+      const supportingConcepts = getSupportingConcepts(setup);
+
+      const matchingConcept = supportingConcepts.includes(
+        normaliseText(annotation.concept_id)
+      );
+
+      if (sharedEvidence || matchingConcept) {
+        related.push({
+          setup,
+          relationship: sharedEvidence
+            ? 'EVIDENCE_MATCH'
+            : 'SUPPORTING_CONCEPT'
+        });
+      }
+    }
+
+    return related;
+  }
+
+  function getAnnotationsForCurrentChart() {
+    const state = getCurrentChartState();
 
     if (!state) return [];
 
@@ -133,21 +146,60 @@
       return [];
     }
 
-    return lastFreshAnnotations.filter(
-      item =>
-        item.symbol === state.symbol &&
-        item.timeframe === state.timeframe
+    return lastFreshAnnotations.filter(item =>
+      item &&
+      item.symbol === state.symbol &&
+      item.timeframe === state.timeframe
     );
   }
+
+  /*
+   * Only annotations connected to a relevant setup
+   * are displayed.
+   *
+   * The original annotation objects are not modified.
+   */
 
   function getVisibleAnnotations() {
     const annotations = getAnnotationsForCurrentChart();
 
-    if (displayMode === MODES.ADVANCED) {
-      return annotations.slice();
+    const visible = [];
+
+    for (const annotation of annotations) {
+      const relatedSetups = findRelatedSetups(annotation);
+
+      if (relatedSetups.length === 0) {
+        continue;
+      }
+
+      const setupIds = relatedSetups
+        .map(item => item.setup.setup_id)
+        .filter(Boolean);
+
+      const isQualified = relatedSetups.some(
+        item => normaliseText(item.setup.status) === 'QUALIFIED'
+      );
+
+      visible.push({
+        ...annotation,
+
+        setup_ids: setupIds,
+
+        setup_relevance: isQualified
+          ? 'PRIMARY'
+          : 'SUPPORTING',
+
+        importance: isQualified
+          ? 'HIGH'
+          : 'MEDIUM',
+
+        data_freshness: isStale
+          ? 'STALE'
+          : 'FRESH'
+      });
     }
 
-    return annotations.filter(visibleInSetupMode);
+    return visible;
   }
 
   function renderAnnotations() {
@@ -160,162 +212,66 @@
     chart.setAnnotations(getVisibleAnnotations());
   }
 
-  function updateControls() {
-    document
-      .querySelectorAll('[data-tensofx-annotation-mode]')
-      .forEach(button => {
-        const active =
-          button.dataset.tensofxAnnotationMode === displayMode;
+  /*
+   * Preserve the complete annotation and setup collections
+   * only when the analysis engine confirms fresh data.
+   */
 
-        button.classList.toggle('active', active);
+  function captureFreshAnalysis(event) {
+    const result = event.detail;
 
-        button.setAttribute(
-          'aria-pressed',
-          active ? 'true' : 'false'
-        );
-      });
-  }
-
-  function updateStaleIndicator() {
-    document
-      .querySelectorAll('.tensofx-annotation-stale')
-      .forEach(indicator => {
-        indicator.classList.toggle('visible', isStale);
-
-        indicator.textContent = isStale
-          ? 'STALE — Historical annotations retained; wait for fresh analysis.'
-          : '';
-      });
-  }
-
-  function setMode(mode) {
-    if (!Object.values(MODES).includes(mode)) return;
-
-    displayMode = mode;
-
-    updateControls();
-    renderAnnotations();
-  }
-
-  function createControls() {
-    const toolbar = document.querySelector('.chart-toolbar');
-
-    if (
-      !toolbar ||
-      toolbar.querySelector('.tensofx-annotation-controls')
-    ) {
+    if (!result || typeof result !== 'object') {
       return;
     }
 
-    const controls = document.createElement('div');
+    const freshness = getFreshness(result);
 
-    controls.className = 'tensofx-annotation-controls';
-
-    controls.innerHTML = `
-      <button
-        type="button"
-        data-tensofx-annotation-mode="SETUP">
-        Setup Focus
-      </button>
-
-      <button
-        type="button"
-        data-tensofx-annotation-mode="ADVANCED">
-        Advanced
-      </button>
-    `;
-
-    controls.addEventListener('click', event => {
-      const button = event.target.closest(
-        '[data-tensofx-annotation-mode]'
-      );
-
-      if (!button) return;
-
-      setMode(button.dataset.tensofxAnnotationMode);
-    });
-
-    toolbar.insertAdjacentElement('afterend', controls);
-
-    const chartHost = document.querySelector('.chart-placeholder');
-
-    if (
-      chartHost &&
-      !chartHost.querySelector('.tensofx-annotation-stale')
-    ) {
-      const indicator = document.createElement('div');
-
-      indicator.className = 'tensofx-annotation-stale';
-      indicator.setAttribute('role', 'status');
-
-      chartHost.insertAdjacentElement('beforebegin', indicator);
+    if (freshness !== 'FRESH') {
+      isStale = true;
+      return;
     }
 
-    updateControls();
-    updateStaleIndicator();
-  }
+    lastFreshSymbol = result.symbol || null;
+    lastFreshTimeframe = result.timeframe || null;
 
-  function getFreshness(result) {
-    return String(
-      result?.data?.freshness ||
-      result?.data_status ||
-      result?.freshness ||
-      'UNKNOWN'
-    ).toUpperCase();
+    lastFreshAnnotations = Array.isArray(result.annotations)
+      ? result.annotations.filter(item =>
+          item &&
+          typeof item === 'object' &&
+          item.symbol === lastFreshSymbol &&
+          item.timeframe === lastFreshTimeframe
+        )
+      : [];
+
+    lastFreshSetups = Array.isArray(result.setups)
+      ? result.setups.filter(item =>
+          item &&
+          typeof item === 'object' &&
+          item.timeframe === lastFreshTimeframe
+        )
+      : [];
+
+    isStale = false;
   }
 
   /*
    * CAPTURE PHASE
    *
-   * The chart engine has already registered its normal
-   * analysis listener. This capture listener stores the
-   * original fresh annotations without modifying them.
+   * Store the complete analysis before the chart's
+   * normal event listener processes it.
    */
 
   window.addEventListener(
     'tensofx:analysis-updated',
-    event => {
-      const result = event.detail;
-
-      if (!result || typeof result !== 'object') return;
-
-      const freshness = getFreshness(result);
-
-      if (freshness !== 'FRESH') {
-        isStale = true;
-
-        updateStaleIndicator();
-        return;
-      }
-
-      lastFreshSymbol = result.symbol || null;
-      lastFreshTimeframe = result.timeframe || null;
-
-      lastFreshAnnotations = Array.isArray(result.annotations)
-        ? result.annotations.filter(
-            item =>
-              item &&
-              typeof item === 'object' &&
-              item.symbol === lastFreshSymbol &&
-              item.timeframe === lastFreshTimeframe
-          )
-        : [];
-
-      isStale = false;
-
-      updateStaleIndicator();
-    },
+    captureFreshAnalysis,
     true
   );
 
   /*
    * NORMAL EVENT PHASE
    *
-   * The chart engine processes the complete analysis first.
-   * This listener then applies display-only filtering through
-   * the chart's existing public API.
-   *
-   * result.annotations remains unchanged.
+   * The chart engine processes the original collection.
+   * This controller then applies display filtering.
    */
 
   window.addEventListener(
@@ -325,49 +281,73 @@
     }
   );
 
+  /*
+   * OFFLINE
+   *
+   * Preserve the last fresh annotation collection.
+   * Mark displayed copies as stale internally.
+   */
+
   window.addEventListener('offline', () => {
     isStale = true;
-
-    updateStaleIndicator();
+    renderAnnotations();
   });
+
+  /*
+   * ONLINE
+   *
+   * Restored internet connectivity does not prove
+   * that fresh broker data has arrived.
+   */
 
   window.addEventListener('online', () => {
-    /*
-     * Internet connectivity returning does not prove
-     * that fresh market data has arrived.
-     */
     isStale = true;
-
-    updateStaleIndicator();
+    renderAnnotations();
   });
 
-  window.TensoFxAnnotationDisplay = {
-    setMode,
+  /*
+   * Candle updates may occur after a timeframe change.
+   * Re-evaluate visibility against the current chart.
+   */
+
+  window.addEventListener(
+    'tensofx:candles-updated',
+    () => {
+      renderAnnotations();
+    }
+  );
+
+  /*
+   * Public interface for the chart and diagnostics.
+   */
+
+  window.TensoFxAnnotationDisplay = Object.freeze({
+
+    refresh() {
+      renderAnnotations();
+    },
 
     getState() {
       return {
-        version: '1.1.0',
-        mode: displayMode,
+        version: VERSION,
+        mode: 'INTELLIGENT',
         stale: isStale,
+
         storedAnnotations: lastFreshAnnotations.length,
+
+        storedSetups: lastFreshSetups.length,
+
         visibleAnnotations: getVisibleAnnotations().length,
+
         symbol: lastFreshSymbol,
+
         timeframe: lastFreshTimeframe
       };
     }
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener(
-      'DOMContentLoaded',
-      createControls,
-      { once: true }
-    );
-  } else {
-    createControls();
-  }
+  });
 
   console.info(
-    'TensoFx annotation display controller v1.1.0 initialised.'
+    `TensoFx intelligent annotation display v${VERSION} initialised.`
   );
+
 })();
