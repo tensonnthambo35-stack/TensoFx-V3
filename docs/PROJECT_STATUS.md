@@ -1,49 +1,77 @@
 
-# TensoFx V3 — Current Project Status & Development Handover
+# TensoFx V3 — Project Status & Development Handover
 
 **Status date:** 15 December 2026  
 **Repository:** https://github.com/tensonnthambo35-stack/TensoFx-V3  
 **Primary branch:** `main`  
 **Project:** TensoFx — Mobile-first Forex Trading Intelligence Assistant  
 **Broker:** TemplerFX  
-**Initial instrument:** EURUSD
+**Initial instrument:** EURUSD  
+**Hosting and backend:** Cloudflare Workers
 
 ---
 
 ## 1. Project Vision
 
-TensoFx is a mobile-first Forex analysis assistant designed to provide structured, evidence-based market analysis using verified broker data.
+TensoFx is a mobile-first Forex analysis assistant designed to analyse verified broker market data, recognise developing trading methodologies, explain potential opportunities and evaluate their validity and risk.
 
-The initial release focuses exclusively on EURUSD while retaining an extensible architecture for future currency pairs.
+The initial release focuses on EURUSD and the following timeframes:
 
-The application is intended to:
+- M5
+- M15
+- H1
+- H4
+- D1
+
+The system is designed to:
 
 - Analyse market structure and price action.
-- Identify potential trading opportunities.
-- Explain the evidence supporting or rejecting a setup.
-- Classify market conditions and trading sessions.
-- Provide explicit WAIT decisions when evidence is insufficient.
-- Support automatic paper trading and performance tracking.
+- Recognise market conditions.
+- Automatically identify applicable trading methodologies.
+- Evaluate strategies independently.
+- Identify and explain potential trading setups.
+- Detect relevant price-action concepts and mark them on the chart.
+- Evaluate supporting evidence and confluence.
+- Distinguish potential setups from confirmed entries.
+- Apply risk restrictions.
+- Provide WAIT when evidence is insufficient.
+- Support automated paper trading and performance analysis.
 - Eventually support a separate, safeguarded MT5 DEMO execution system.
 
-TensoFx must never fabricate market data, force trading signals or claim profitability without adequate testing.
+TensoFx must never fabricate prices, candles, news, evidence or trading opportunities.
+
+A detected market concept is not automatically a trading setup. A qualified setup is not automatically an executable entry. A confirmed analytical entry is not a guarantee of profit.
 
 ---
 
 ## 2. Development and Collaboration Rules
 
+These rules govern future development.
+
 - GitHub `main` is the source of truth.
-- Work directly on `main`; do not create feature branches.
+- Work directly on `main`; do not create unnecessary branches.
 - The user manually replaces files and commits changes.
-- Provide complete-file replacements rather than partial code patches.
-- Before replacing a file, fetch its latest complete version from GitHub.
+- Provide complete-file replacements rather than partial patches.
+- Fetch the latest complete file from GitHub before preparing a replacement.
 - Preserve existing functionality, interfaces, authentication and database records.
 - Work on one file at a time.
-- Provide the exact file path and a copy-ready commit message.
-- Wait for confirmation of the commit before moving to another file.
+- Provide the exact file path in a copy-ready format.
+- Provide the exact commit message in a separate copy-ready format.
+- Wait for confirmation of the commit before proceeding to another file.
 - Never claim a change is committed, deployed, compiled or tested without verification.
-- Prioritise zero-budget and free-tier solutions.
-- The user currently works primarily from an Android phone. PC-based MT5 testing will take place when the development stage requires it.
+- Prefer zero-budget and free-tier solutions.
+- Avoid development workflows that depend on exhausted Netlify operational credits.
+- The user currently works primarily from an Android phone. PC-based MT5 testing will take place when required.
+
+Documentation must distinguish:
+
+1. Implemented and verified.
+2. Implemented in source code but not runtime-verified.
+3. Agreed architectural decisions.
+4. Planned features.
+5. Pending implementation or testing.
+
+A proposed feature must never be described as completed.
 
 ---
 
@@ -57,32 +85,34 @@ TensoFx must never fabricate market data, force trading signals or claim profita
 - Hosting/backend: Cloudflare Workers.
 - Worker name: `tensofx-v4`.
 - Worker URL: https://tensofx-v4.tensonnthambo35.workers.dev
-- Frontend: Existing TensoFx V4 mobile-first interface.
+- Frontend: Cloudflare static assets from the repository's `assets/` directory.
 - Market-data source: MT5 Expert Advisor.
 - Broker: TemplerFX.
 
-Netlify is no longer the primary deployment route because its operational credits were exhausted. Avoid relying on Netlify Agent Runner credits.
+Netlify is no longer the primary deployment route because its operational credits were exhausted. Do not depend on Netlify Agent Runner credits.
 
 ### Cloudflare database bindings
 
-Preserve these existing bindings:
+The existing resources must be preserved.
 
 | Binding | Resource | Responsibility |
 |---|---|---|
-| `DB` | `tensofx-users` | Authentication, users, accounts and paper trading |
+| `DB` | `tensofx-users` | Authentication, users, accounts and paper-trading records |
 | `MARKET_DB` | `tensofx_market` | Market candles and latest prices |
 | `MARKET_DATA` | Existing KV namespace | Retained market-data storage |
 
-The `tensofx_market` database contains:
+The market database contains:
 
 - `market_candles`
 - `market_latest_prices`
 
-**Permanent rule:** Never delete, reset or overwrite the existing user database. Keep market-data ingestion and retrieval separate from authentication and paper-trading records.
+**Permanent database rule:** Never delete, reset or overwrite the existing user database or its records.
+
+Market-data ingestion and retrieval must remain separate from authentication and paper-trading records.
 
 ---
 
-## 4. Instrument and Timeframe Scope
+## 4. Initial Instrument and Timeframe Scope
 
 ### Initial release
 
@@ -96,86 +126,129 @@ Supported timeframes:
 - H4
 - D1
 
-Future instruments:
+Future instruments may include:
 
 - GBPUSD
 - USDJPY
 - USDCHF
 
-These pairs are deferred until the EURUSD implementation is stable.
+These are deferred until the EURUSD implementation is sufficiently stable.
 
-The architecture must allow future instruments to be activated without redesigning the application.
+The architecture should support additional instruments without requiring a redesign.
 
 ---
 
 ## 5. Current Repository Structure
 
-The following structure was verified on GitHub `main` on 15 December 2026.
+The project has been reorganised into dedicated frontend, engine and strategy directories.
+
+The agreed application structure is:
 
 ```text
 TensoFx-V3/
 │
 ├── assets/
+│   ├── core/
+│   │   ├── app.js
+│   │   ├── chart-engine.js
+│   │   ├── analysis-controller.js
+│   │   └── paper-engine.js
+│   │
+│   ├── engines/
+│   │   ├── analysis-engine.js
+│   │   └── market-context-engine.js
+│   │
 │   ├── strategies/
 │   │   └── smc.js
 │   │
-│   ├── analysis-controller.js
-│   ├── analysis-engine.js
-│   ├── app.js
-│   ├── chart-engine.js
-│   ├── icon.svg
 │   ├── index.html
+│   ├── styles.css
 │   ├── login.html
 │   ├── manifest.webmanifest
-│   ├── market-context-engine.js
-│   ├── paper-engine.js
-│   ├── styles.css
+│   ├── icon.svg
 │   └── sw.js
 │
 ├── docs/
+│   ├── PROJECT_STATUS.md
 │   ├── BUILD_PLAN.md
-│   └── PROJECT_STATUS.md
+│   └── CHART_ANNOTATION_CONTRACT.md
 │
 ├── mt5/
 │   └── TensoFxBridge.mq5
 │
 ├── auth.js
-├── package.json
-├── README.md
 ├── worker.js
-└── wrangler.jsonc
+├── wrangler.jsonc
+├── package.json
+└── README.md
 ```
 
-The `assets/strategies/` directory has been created and the SMC module has been committed there.
+The key architectural directories are:
 
-Further folder organisation may be introduced as the architecture develops. Do not move existing files without first checking their references, script-loading paths and dependencies.
+- `assets/core/` — application interface, chart, analysis controller and paper-risk interface.
+- `assets/engines/` — shared analysis and market-context engines.
+- `assets/strategies/` — independent methodology-specific analytical modules.
+- `docs/` — project status, development plan and technical contracts.
+- `mt5/` — MT5 market-data bridge.
+
+The folder reorganisation has already been completed. Do not restructure these directories again without a specific technical requirement.
+
+The current `assets/index.html` uses the nested JavaScript paths.
+
+Its script-loading sequence is:
+
+1. `core/app.js`
+2. `engines/analysis-engine.js`
+3. `engines/market-context-engine.js`
+4. `strategies/smc.js`
+5. `core/analysis-controller.js`
+6. `core/chart-engine.js`
+7. `core/paper-engine.js`
+
+The analysis engine loads before the modules that register with it. SMC contains automatic registration logic.
+
+The script sequence and registration code have been inspected. Successful registration in a running browser still requires runtime verification.
 
 ---
 
 ## 6. Current Source-Code Status
 
-The following versions and GitHub file identifiers were checked during this handover.
+The following source files and paths were checked against GitHub `main` during the 15 December 2026 handover.
 
-| File | Current version/status | GitHub SHA |
-|---|---|---|
-| `worker.js` | Market-data and backend implementation | `190f6f8d8060ac1164d2d445fdf1523dbd8e9c63` |
-| `mt5/TensoFxBridge.mq5` | Version 3.10 | `be6cd39353195e1deab85143bc2deebc5003b1f0` |
-| `assets/analysis-engine.js` | Version 1.2.0 | `c6940951da7579eabec5af826d5ea61cb975f8a1` |
-| `assets/market-context-engine.js` | Version 1.1.0 | `2e963641e1893569df889f34f3103646939cd11e` |
-| `assets/analysis-controller.js` | Version 1.2.0 | `7a7671c14cd86ab1672609a74f7b40b964e882be` |
-| `assets/chart-engine.js` | Existing chart engine | `2a2b7314f6e10b94a4f4bb70c448ed1a5de474a7` |
-| `assets/app.js` | Existing application interface | `c52fbee45c52a1691633b58f4c509a0e1ea3286b` |
-| `assets/index.html` | Existing frontend entry point | `fa3e042920ff4a1e15a1e29850c32572b443409a` |
-| `assets/paper-engine.js` | Initial paper-risk calculator | `7d71c886582d49e69aefe693d05a18e1682308ac` |
-| `assets/strategies/smc.js` | SMC evidence module 1.0.0 | `a559f772708eb8c750c412353dfd37c5ca722a4d` |
+| File | Current version/status |
+|---|---|
+| `worker.js` | Market-data and backend implementation |
+| `auth.js` | Better Auth integration |
+| `wrangler.jsonc` | Cloudflare Worker and asset configuration |
+| `mt5/TensoFxBridge.mq5` | Version 3.10 |
+| `assets/core/app.js` | Existing mobile-first application interface |
+| `assets/core/chart-engine.js` | Existing advanced chart engine |
+| `assets/core/analysis-controller.js` | Version 1.2.0 |
+| `assets/core/paper-engine.js` | Initial paper-risk calculator |
+| `assets/engines/analysis-engine.js` | Version 1.2.0 |
+| `assets/engines/market-context-engine.js` | Version 1.1.0 |
+| `assets/strategies/smc.js` | SMC evidence module 1.0.0 |
+| `assets/index.html` | Frontend entry point with updated script paths |
 
-These SHAs are reference identifiers, not permanent guarantees. Always fetch the latest version before editing.
+Important source identifiers from the inspection:
+
+- Analysis engine: `c6940951da7579eabec5af826d5ea61cb975f8a1`
+- Market Context Engine: `2e963641e1893569df889f34f3103646939cd11e`
+- Analysis Controller: `7a7671c14cd86ab1672609a74f7b40b964e882be`
+- Chart Engine: `2a2b7314f6e10b94a4f4bb70c448ed1a5de474a7`
+- Application interface: `c52fbee45c52a1691633b58f4c509a0e1ea3286b`
+- SMC module: `a559f772708eb8c750c412353dfd37c5ca722a4d`
+- Frontend entry point: `fa3e042920ff4a1e15a1e29850c32572b443409a`
+- Worker: `190f6f8d8060ac1164d2d445fdf1523dbd8e9c63`
+- MT5 Bridge: `be6cd39353195e1deab85143bc2deebc5003b1f0`
+
+These are reference identifiers from this inspection. Always fetch the latest version before editing.
 
 ---
 
 ## 7. Market-Data Backend
 
-The Worker separates market-data storage from user and paper-trading data.
+The Worker separates market-data storage from authentication and paper-trading data.
 
 ### Main endpoints
 
@@ -183,30 +256,19 @@ The Worker separates market-data storage from user and paper-trading data.
 
 `POST /api/market-data`
 
-Receives live market updates and persists candle data and the latest price snapshot.
+Receives live broker market updates and persists candle data and the latest price snapshot.
 
 **Historical candle upload**
 
 `POST /api/history-candles`
 
-Persists historical candles only. It must never update the latest live bid/ask snapshot.
+Persists historical candles only. It must not update the latest live bid/ask snapshot.
 
 **Candle retrieval**
 
 `GET /api/candles?symbol=EURUSD&timeframe=M5&limit=2000`
 
 Retrieves stored candles chronologically, with a maximum retrieval limit of 2,000 candles.
-
-Expected response includes:
-
-- `status`
-- `symbol`
-- `timeframe`
-- `count`
-- `received_at`
-- `bars`
-
-When no candles are available, the endpoint returns a waiting state with an empty bars array.
 
 ### Backend safety rules
 
@@ -216,10 +278,11 @@ When no candles are available, the endpoint returns a waiting state with an empt
 - Never upload historical candles through `/api/market-data`.
 - Preserve the existing 30-second live-update guard.
 - Historical uploads bypass the live-update guard.
-- Do not assume that a returned candle count proves timestamp continuity.
+- Do not assume candle count proves timestamp continuity.
 - Verify timestamps, OHLC consistency and expected candle sequences.
+- Do not allow historical uploads to overwrite the latest live price snapshot.
 
-Current configured limits:
+Configured limits include:
 
 - Maximum 500 bars per group.
 - Maximum 5,000 bars per request.
@@ -237,15 +300,17 @@ The existing Expert Advisor is:
 
 `mt5/TensoFxBridge.mq5`
 
-Its responsibilities are:
+Version: 3.10.
 
-- Read broker data from MT5.
-- Support EURUSD and the five agreed timeframes.
-- Upload historical candles.
-- Verify stored history through the Worker.
-- Start live market-data uploads after the historical verification process.
+Its responsibilities include:
 
-### Historical backfill target
+- Reading broker data from MT5.
+- Supporting EURUSD and the five agreed timeframes.
+- Uploading historical candles.
+- Checking stored history through the Worker.
+- Uploading live market data after the historical verification process.
+
+### Historical backfill targets
 
 | Timeframe | Target candles |
 |---|---:|
@@ -256,54 +321,47 @@ Its responsibilities are:
 | D1 | 1,000 |
 | Total | 7,500 |
 
-These are targets, not guaranteed available history. Actual uploads depend on the history available in the broker's MT5 terminal.
+These are targets, not guaranteed available history. Actual uploads depend on the broker's MT5 terminal history.
 
-### Backfill rules
+### Backfill requirements
 
 1. Upload sequentially and resumably.
-2. Keep each batch within the configured limits.
-3. Compare expected MT5 timestamps with stored database timestamps.
+2. Keep each batch within configured limits.
+3. Compare expected MT5 timestamps with stored timestamps.
 4. Upload only missing timestamps when resuming.
-5. Verify candle continuity for every timeframe.
+5. Verify candle continuity for each timeframe.
 6. Start live mode only after the required historical verification is complete.
 
-The PC-based coordinated test and final bridge verification have not yet been completed.
+The coordinated PC-based bridge test and final historical verification remain pending.
+
+The bridge is a read-only market-data component. It must not become the live trade-execution system.
 
 ---
 
-## 9. Market-Analysis Architecture
+## 9. Current Analysis Architecture
 
-TensoFx will use independent analytical modules rather than relying on a single indicator or strategy.
+TensoFx uses independent analytical modules rather than one strategy or indicator to determine the market.
 
-The architecture separates:
+The agreed architecture separates:
 
-1. Evidence collection.
-2. Evidence validation.
-3. Confluence evaluation.
-4. Setup classification.
-5. Risk evaluation.
-6. Paper-trade execution.
-
-Individual strategy modules must not issue final BUY or SELL decisions.
-
-They should return structured evidence, relevant levels, invalidation conditions and explanatory notes.
-
-### Planned independent strategy modules
-
-| Module | Responsibility | Status |
-|---|---|---|
-| Market Context | Trend, structure, volatility and session context | Implemented |
-| SMC | Structure, liquidity, FVG and order-block candidates | Initial module committed |
-| ICT | ICT concepts and PD-array evidence | Pending |
-| CRT | Candle-range framework and confirmation | Pending specification |
-| Trendline | Major/minor trendlines and break evidence | Pending |
-| Candlestick | Contextual candlestick patterns | Pending |
-| Volume & Volatility | Tick-volume activity and volatility evidence | Pending |
-| Session & News | Trading sessions and news impact classification | Pending |
+1. Market-condition recognition.
+2. Independent strategy analysis.
+3. Strategy availability and lifecycle.
+4. Primary strategy validation.
+5. Supporting evidence and confluence.
+6. Central setup evaluation.
+7. Entry-readiness assessment.
+8. Risk and execution eligibility.
 
 ### Market Context Engine
 
-Version 1.1.0 currently provides:
+File:
+
+`assets/engines/market-context-engine.js`
+
+Version: 1.1.0.
+
+Its current responsibilities include:
 
 - SMA20 and SMA50 trend context.
 - ATR volatility.
@@ -315,17 +373,37 @@ Version 1.1.0 currently provides:
 - Dealing-range premium, discount and equilibrium.
 - Structural levels and explanatory notes.
 
-The module collects evidence and does not issue trade signals.
+This is a context and evidence module. It must not independently issue final BUY or SELL decisions.
 
-### SMC module
+### Independent strategy engines
+
+The agreed strategy modules are:
+
+| Module | Responsibility | Current status |
+|---|---|---|
+| SMC | Structure, liquidity, FVG, order blocks and related concepts | Initial module committed |
+| ICT | ICT methodology and PD-array evidence | Pending |
+| CRT | Candle-range framework and confirmation | Pending specification |
+| Trendline | Trendlines, breaks, retests and confluence | Pending |
+| Candlestick | Contextual candle patterns and price rejection | Pending |
+| Volume & Volatility | Tick-volume activity and volatility | Pending |
+| Session & News | Sessions and economic-event context | Pending |
+
+Each strategy must have its own methodology, validation rules and invalidation criteria.
+
+A strategy must not depend on another strategy agreeing before it can qualify its own setup.
+
+---
+
+## 10. SMC Foundation and Audit
 
 File:
 
 `assets/strategies/smc.js`
 
-Version: 1.0.0
+Version: 1.0.0.
 
-The committed module currently includes:
+The committed SMC module currently includes:
 
 - Confirmed swing highs and lows.
 - HH, HL, LH and LL structure classification.
@@ -337,110 +415,379 @@ The committed module currently includes:
 - ATR-based calculations.
 - Structural levels.
 - Invalidation information.
-- Explanatory analysis notes.
+- Explanatory notes.
 
-The module explicitly treats order blocks and liquidity as price-action inferences. It does not claim to observe institutional orders directly.
+The SMC module returns evidence, levels, invalidation information and notes. It does not yet return the agreed structured setup records or chart annotation objects.
 
-**Integration status:** The file is committed, but the current `assets/index.html` script list does not yet load `strategies/smc.js`. Its registration and runtime integration must be completed and verified.
+The module contains its own registration function and attempts to register with `TensoFxAnalysis` when loaded.
 
-### ICT and CRT distinction
+The current HTML script sequence loads the analysis engine before the SMC module. This corrects the outdated claim that SMC is absent from the HTML script list.
 
-ICT and CRT must remain separate analytical modules.
+Runtime registration and full analysis integration still require verification.
 
-The uploaded ICT reference material includes concepts such as:
+### SMC audit findings
 
-- Fair Value Gaps.
-- Order blocks.
-- Breaker and mitigation blocks.
-- Premium and discount.
-- Dealing ranges.
-- Liquidity.
-- Power of Three.
-- Time-based concepts and killzones.
+The uploaded SMC reference was reviewed against the initial implementation.
 
-The uploaded references do not provide a complete, independently specified CRT methodology.
+The following corrections and extensions remain necessary:
 
-An ICT three-bar swing must not be treated as equivalent to CRT. Define and agree on CRT rules before implementing that module.
+1. Improve structure classification using coherent chronological swing sequences.
+2. Refine CHoCH so that a lower-timeframe structure break does not automatically reverse higher-timeframe direction.
+3. Strengthen order-block qualification using relevant structure, liquidity, displacement and mitigation context.
+4. Improve FVG lifecycle detection:
+   - UNTOUCHED
+   - PARTIALLY_MITIGATED
+   - MIDPOINT_REACHED
+   - FULLY_FILLED
+5. Expand liquidity recognition to include internal and external liquidity, EQH/EQL, trendline liquidity and higher-timeframe levels.
+6. Improve strong and weak high/low classification.
+7. Expand supply/demand, inducement and breaker-block analysis.
+8. Improve multi-timeframe structure and order-flow evidence.
+9. Develop a more complete confirmation-entry sequence.
+10. Validate all changes against historical candles.
+
+These are planned improvements, not completed features.
+
+SMC must not claim to observe actual institutional orders. It identifies price-action behaviour and derives analytical inferences from broker candle data.
 
 ---
 
-## 10. Confluence and Setup Evaluation
+## 11. Adaptive Strategy Recognition
 
-A simple strategy-voting system is not acceptable.
+The system must automatically identify which methodologies are developing under current market conditions.
 
-Not every strategy must agree before a setup can qualify.
+The user must not be required to select a primary strategy before analysis.
 
-The evaluator must distinguish:
+### Strategy lifecycle
 
-- Mandatory setup conditions.
-- Supporting evidence.
-- Conflicting evidence.
-- Major invalidation conditions.
-- Missing evidence.
-- Data freshness and market availability.
+Each strategy should be able to report:
 
-A strong invalidation condition may reject a setup even when several supporting conditions agree.
+- UNAVAILABLE — Required data or conditions are absent.
+- FORMING — Initial conditions suggest a setup may be developing.
+- QUALIFIED — Its own complete setup requirements are satisfied.
+- INVALIDATED — Its required conditions have failed.
+- EXPIRED — The opportunity is no longer valid.
 
-### Planned setup states
+Several strategies may be available simultaneously.
 
-- WAIT
-- EARLY
-- DEVELOPING
-- CONFIRMED
-- REJECTED
+The system must not force a strategy to exist when its conditions are absent.
+
+### Primary strategy rules
+
+The primary strategy establishes its own setup validity and direction.
+
+Supporting strategies are not mandatory conditions unless the primary methodology itself requires them.
+
+A primary strategy may qualify even when other strategies are unavailable.
+
+### Simultaneous and conflicting opportunities
+
+The system must preserve multiple independently qualified opportunities.
+
+For example, two methodologies may identify different opportunities or opposing directions.
+
+The evaluator must:
+
+- Preserve each opportunity's identity.
+- Retain its strategy and timeframe.
+- Explain the supporting evidence.
+- Identify shared evidence.
+- Identify genuine conflicts.
+- Avoid automatically selecting a winner through majority voting.
+
+If opposing qualified opportunities cannot be safely resolved, the final decision must be WAIT.
+
+---
+
+## 12. Setup Data Contract and Confluence
+
+The common architecture must distinguish context modules from strategy modules.
+
+### Context modules
+
+Context-only modules provide information such as:
+
+- Market trend.
+- Volatility.
+- Market structure.
+- Trading session.
+- Higher-timeframe context.
+- Market condition.
+
+They do not have to return an empty `setups` array.
+
+### Strategy modules
+
+Strategy modules provide their own structured setup records when applicable.
+
+The proposed common setup structure is:
+
+```javascript
+{
+  setup_id: "SMC_EURUSD_M15_001",
+  strategy_id: "smc",
+  direction: "BULLISH",
+  status: "FORMING",
+  timeframe: "M15",
+
+  conditions: {
+    required: [],
+    passed: [],
+    failed: [],
+    unknown: []
+  },
+
+  entry: {
+    status: "NOT_READY",
+    trigger: null,
+    zone: null
+  },
+
+  invalidation: [],
+  evidence_ids: [],
+  supporting_concepts: []
+}
+```
+
+This is an illustrative contract, not a currently implemented output.
+
+The common engine must preserve its existing interfaces while supporting optional strategy outputs such as `setups` and `annotations`.
+
+### Confluence principles
+
+- No majority voting.
+- No forced agreement between strategies.
+- No double-counting overlapping evidence.
+- Shared market events must retain their underlying identity.
+- Supporting evidence may strengthen or weaken an opportunity.
+- Missing supporting evidence must not automatically invalidate a primary setup.
+- Ordinary disagreement must reduce confidence or produce a warning, not automatically veto a valid setup.
+- Critical invalidation, failed mandatory entry conditions and risk restrictions remain binding.
+
+### Separate evaluation properties
+
+The system must distinguish:
+
+1. Setup validity.
+2. Supporting strength.
+3. Entry readiness.
+4. Execution eligibility.
+
+These properties must not be treated as interchangeable.
+
+---
+
+## 13. Signal Classification
+
+The agreed signal classes are:
+
+### Potential BUY / SELL
+
+A primary strategy independently qualifies its setup.
+
+Supporting confluence may be limited or incomplete.
+
+This is a strategy-level opportunity, not necessarily an executable entry.
+
+### Strong Potential BUY / SELL
+
+A qualified primary strategy receives meaningful additional confirmation from relevant and sufficiently independent evidence.
+
+Strength must be based on quality, relevance, independence, timeframe alignment, market context and conflicts—not the number of strategies agreeing.
+
+### Confirmed BUY / SELL
+
+The primary strategy's required entry trigger has occurred, the setup remains valid, and mandatory risk and execution checks pass.
+
+Confirmation means that defined analytical requirements have been satisfied. It does not guarantee profit.
+
+### WAIT
+
+WAIT is required when:
+
+- No strategy has qualified.
+- A setup is still forming.
+- Mandatory entry conditions have not occurred.
+- Market data is stale, unreliable or incomplete.
+- The setup has expired or been invalidated.
+- Critical risk restrictions prevent execution.
+- Conflicting qualified opportunities cannot be safely resolved.
+
+BUY and SELL decisions remain disabled in the current analysis-engine implementation. The engine currently returns NEUTRAL bias and WAIT.
+
+---
+
+## 14. Chart Annotation System
+
+The user requires automatic chart marking of relevant concepts whenever they are detected.
+
+Examples include:
+
+- BOS.
+- CHoCH.
+- Swing highs and lows.
+- Equal highs and lows.
+- Liquidity pools and sweeps.
+- Fair Value Gaps.
+- Order Blocks.
+- CRT ranges.
+- Trendlines and trendline breaks.
+- Entry, stop-loss and take-profit levels when supported by a validated setup.
+
+### Important distinction
+
+A detected concept is not automatically:
+
+- A qualified setup.
+- A confirmed entry.
+- An executable trade.
+- A paper trade.
+
+Concepts may be marked even while their strategy is still FORMING.
+
+### Dedicated contract
+
+The committed specification is:
+
+`docs/CHART_ANNOTATION_CONTRACT.md`
+
+Current document status: **Proposed — Foundation**.
+
+It defines:
+
+- Shared annotation data structure.
+- Concept identity.
+- Symbol and timeframe.
+- Annotation geometry.
+- Direction and lifecycle.
+- Coordinates.
+- Strategy associations.
+- Evidence references.
+- Explanations.
+- Chart selection and details.
+- Paper-trade associations.
+- Reliability and safety requirements.
+
+### Required annotation geometries
+
+- LINE
+- ZONE
+- MARKER
+- RANGE
+- TRENDLINE
+
+### Required concept lifecycle
+
+- DETECTED
+- CANDIDATE
+- QUALIFIED
+- PARTIALLY_MITIGATED
+- MIDPOINT_REACHED
+- FULLY_MITIGATED
+- INVALIDATED
 - EXPIRED
 
-The evaluator must explain why a setup qualifies, remains incomplete or is rejected.
+### Current implementation status
 
-WAIT remains the default whenever evidence is insufficient, contradictory or stale.
+The chart engine already exposes:
 
-BUY and SELL decisions are not yet enabled.
+- `setAnnotations()`
+- `clearAnnotations()`
+
+However, its current basic annotation path accepts price-based annotation objects containing `price` and `type`.
+
+The full shared annotation contract—including zones, ranges, trendlines, complete lifecycle management and accurate geometry-aware interaction—has not yet been implemented.
+
+The analysis engine does not yet aggregate and publish the agreed annotation collection.
+
+The analysis controller and chart engine therefore still require integration work.
+
+### Required interaction
+
+Selecting an annotation should reveal:
+
+- Concept name.
+- Symbol and timeframe.
+- Direction.
+- Lifecycle status.
+- Price boundaries or relevant level.
+- Detection reason.
+- Evidence.
+- Strategy associations.
+- Mitigation and invalidation information.
+
+Users should be able to filter annotation categories to avoid chart clutter.
+
+A paper trade may reference an annotation only after the paper engine successfully records the simulated trade.
+
+The annotation system must not independently create BUY or SELL signals.
 
 ---
 
-## 11. Chart and Frontend Status
+## 15. Chart and Frontend Status
 
-The existing chart engine:
+The frontend is located in `assets/`.
+
+The application is designed as a mobile-first interface.
+
+The chart engine currently:
 
 - Supports EURUSD.
 - Supports M5, M15, H1, H4 and D1.
 - Retrieves stored candles from Cloudflare.
-- Separates the latest live bid from historical candle data.
+- Separates historical candle data from the latest live price.
 - Displays tick-volume bars.
-- Sends validated candle updates to the analysis controller.
+- Includes chart navigation and interaction features.
+- Provides expanded chart functionality.
+- Exposes a basic annotation API.
+- Publishes candle updates to the analysis controller.
 
 The analysis controller:
 
-- Receives chart candle updates.
-- Submits data to the analysis engine.
-- Publishes structured analysis.
-- Renders analytical results.
+- Receives candle updates.
+- Sends validated data to the analysis engine.
+- Stores the latest analysis result.
+- Publishes the `tensofx:analysis-updated` event.
+- Renders structured analysis in the Analyst interface.
 - Displays data freshness and Worker receipt age.
 
-The frontend retains its existing mobile-first interface.
+The existing application interface includes:
 
-The analyst mode selector currently changes UI state but does not independently change analytical logic. The analyst question form is not yet a fully implemented conversational analytical assistant.
+- Home dashboard.
+- Markets.
+- AI Analyst.
+- Signals.
+- Paper Trading.
+- Profile and preferences.
 
-The frontend must not display stale or disconnected data as a live trading opportunity.
+The analyst mode selector and conversational question interface are not yet a complete AI-powered analytical service.
+
+The interface must never present disconnected or stale data as a current trading opportunity.
 
 ---
 
-## 12. Volume Data Interpretation
+## 16. Volume Data Interpretation
 
-Forex is decentralised. MT5 commonly supplies tick volume, which measures price-update activity rather than centralised traded volume across the entire Forex market.
+Forex is decentralised.
+
+MT5 commonly provides tick volume, measuring price-update activity rather than centralised traded volume across the entire Forex market.
 
 Therefore:
 
 - Label the available data as tick volume.
-- Do not represent it as total global Forex traded volume.
-- Any cumulative volume delta calculation must be clearly qualified as a broker-feed activity proxy.
-- Volume evidence must be supporting context, not an independent trade trigger.
+- Do not represent it as total global Forex volume.
+- Any cumulative volume delta calculation must be qualified as a broker-feed activity proxy.
+- Volume must be supporting context, not an independent trade trigger.
 
 ---
 
-## 13. Paper Trading Status
+## 17. Paper Trading Status
 
-The current `assets/paper-engine.js` provides an initial risk calculator.
+The current file is:
+
+`assets/core/paper-engine.js`
+
+It provides an initial risk calculator.
 
 Existing functionality includes:
 
@@ -453,17 +800,17 @@ Existing functionality includes:
 - Minimum-lot and lot-step validation.
 - Risk warnings when broker minimum volume exceeds preferred risk.
 
-Current default settings include:
+Current default configuration includes:
 
 - Starting balance: USD 15.
 - Fixed risk preference: USD 1.50.
 - Daily loss limit configuration: 10%.
 
-These are configuration defaults, not recommendations to trade live.
+These are software configuration defaults, not recommendations to trade live.
 
-### Still required
+### Remaining development
 
-The current engine is not yet a complete automated paper-trading system.
+The current engine is not a complete automated paper-trading system.
 
 Pending features include:
 
@@ -472,36 +819,39 @@ Pending features include:
 - Open-position tracking.
 - Stop-loss and take-profit monitoring.
 - Trade closure and outcome recording.
-- Trade journal.
+- Persistent trade journal.
 - Win rate and performance statistics.
 - Daily loss-limit enforcement.
 - Strategy-specific performance reporting.
+- Setup and annotation references in trade records.
 
 Paper trading must remain separate from real MT5 execution.
 
 ---
 
-## 14. News and Fundamental Analysis
+## 18. News and Fundamental Analysis
 
-A future news module should:
+The future news module should:
 
-- Retrieve a reliable economic calendar or news feed.
-- Identify the affected currencies.
-- Classify expected directional impact where evidence supports it.
-- Distinguish expected impact from confirmed market reaction.
+- Retrieve reliable economic-calendar or news information.
+- Identify affected currencies.
+- Classify expected directional impact when evidence supports it.
 - Identify high-impact events.
-- Apply appropriate restrictions around major releases.
-- Avoid inventing news or predicting an outcome with certainty.
+- Distinguish expected impact from confirmed market reaction.
+- Apply suitable risk restrictions around major releases.
+- Explain the evidence behind its classification.
 
-News classification must be evidence-based and should not independently force a trade.
+News must not independently force a BUY or SELL decision.
+
+No news outcome or market reaction may be fabricated.
 
 ---
 
-## 15. Separate MT5 DEMO Execution
+## 19. Separate MT5 DEMO Execution
 
 Live order execution is not part of the current market-data bridge.
 
-A separate MT5 execution Expert Advisor may be developed after the analysis and paper-trading systems are sufficiently validated.
+A separate MT5 execution Expert Advisor may be developed after the analytical and paper-trading systems are sufficiently validated.
 
 It must include:
 
@@ -520,7 +870,7 @@ No real-money execution should be introduced as part of the initial release.
 
 ---
 
-## 16. Reference Materials
+## 20. Reference Materials
 
 The following user-provided documents form the foundational reference library for strategy development:
 
@@ -533,123 +883,214 @@ These sources should guide the terminology, concepts and rules of their respecti
 
 Do not claim that a source specifies a methodology when it does not.
 
-In particular, CRT requires its own agreed specification before implementation.
+ICT and SMC must remain distinct methodologies even where they share concepts.
+
+CRT requires a separate agreed specification before implementation. An ICT three-bar swing must not automatically be treated as CRT.
 
 ---
 
-## 17. Development Roadmap
+## 21. Current Development Roadmap
 
-### Stage 1 — Architecture and strategy foundation
+### Stage 1 — Documentation and architecture alignment
 
-- Maintain the EURUSD-first configuration.
-- Organise analytical modules into appropriate folders.
-- Integrate the SMC module into the analysis engine.
-- Validate module registration and output.
-- Implement the remaining independent strategy modules.
-- Define the CRT methodology.
-- Preserve the separation between evidence and final decisions.
+- Maintain the established folder structure.
+- Update the project-status document.
+- Align the development plan with the latest decisions.
+- Maintain the dedicated chart annotation contract.
+- Define common strategy and annotation interfaces.
+- Preserve existing Phase 2 functionality.
 
-### Stage 2 — Confluence and setup evaluation
+### Stage 2 — Analysis architecture integration
 
-- Define mandatory conditions.
-- Define supporting evidence.
-- Define invalidation rules.
-- Implement setup lifecycle states.
-- Implement explicit WAIT handling.
-- Validate the evaluator against historical market data.
+- Verify the current module registration sequence.
+- Verify SMC execution through the analysis engine.
+- Define optional setup and annotation outputs.
+- Preserve context-only module compatibility.
+- Implement central strategy-result aggregation.
 
-### Stage 3 — Market-data ingestion
+### Stage 3 — SMC audit and improvement
 
-- Complete the MT5 bridge integration checks.
+- Correct structural classification.
+- Improve CHoCH context.
+- Improve order-block qualification.
+- Correct FVG mitigation lifecycle.
+- Expand liquidity analysis.
+- Add missing SMC concepts.
+- Validate against historical candles.
+
+### Stage 4 — Independent strategy development
+
+- Implement ICT.
+- Define and implement CRT.
+- Implement Trendline analysis.
+- Implement Candlestick analysis.
+- Implement Volume and Volatility analysis.
+- Implement Session and News analysis.
+
+Every strategy must be independently testable.
+
+### Stage 5 — Adaptive recognition and confluence
+
+- Identify available and developing strategies.
+- Validate independent setup requirements.
+- Identify primary opportunities automatically.
+- Assess supporting evidence.
+- Prevent double-counting.
+- Handle simultaneous and opposing opportunities.
+- Implement explainable confidence assessment.
+
+### Stage 6 — Chart annotation integration
+
+- Validate annotation objects.
+- Implement shared annotation aggregation.
+- Support all five geometries.
+- Implement concept lifecycle transitions.
+- Add annotation details and filtering.
+- Link annotations to strategy setups.
+- Link confirmed entries to paper trades only after successful paper execution.
+
+### Stage 7 — Entry and risk evaluation
+
+- Implement mandatory entry-trigger validation.
+- Implement setup invalidation and expiry.
+- Integrate position sizing and risk checks.
+- Enforce WAIT conditions.
+- Validate final decision logic.
+
+### Stage 8 — Market-data verification
+
+- Complete MT5 bridge integration checks.
 - Perform historical EURUSD backfill.
 - Verify all five timeframes.
-- Validate continuity, timestamps and OHLC.
-- Resume live uploads only after successful verification.
+- Validate timestamp continuity and OHLC.
+- Confirm live-data freshness.
 
-### Stage 4 — Automatic paper trading
+### Stage 9 — Automated paper trading
 
-- Connect confirmed setups to paper trading.
+- Connect eligible opportunities to paper trading.
 - Implement simulated trade lifecycles.
 - Add trade journaling.
-- Enforce daily and per-trade risk limits.
-- Produce strategy performance statistics.
+- Enforce risk limits.
+- Produce performance statistics.
 
-### Stage 5 — News and market intelligence
+### Stage 10 — News, DEMO execution and forward testing
 
-- Integrate reliable news/calendar data.
-- Implement impact classification.
-- Integrate session and event restrictions.
-- Validate news handling.
-
-### Stage 6 — Separate MT5 DEMO execution
-
-- Develop the execution EA independently.
-- Implement mandatory safeguards.
-- Verify DEMO-account restrictions.
-- Test order handling and reconciliation.
-
-### Stage 7 — Forward testing
-
-- Compare analytical and paper-trading results.
-- Evaluate DEMO execution independently.
-- Measure spread, slippage and drawdown.
-- Test reliability across market conditions.
+- Integrate reliable news information.
+- Develop the separate MT5 DEMO execution EA.
+- Verify execution safeguards.
+- Forward-test strategies and risk controls.
+- Measure drawdown, spread and slippage.
 - Do not claim profitability without sufficient evidence.
 
 ---
 
-## 18. Immediate Development Priorities
+## 22. Immediate Development Priorities
 
-The next development work should follow this order:
+The next work should follow this order:
 
-1. Confirm the final `assets/` folder organisation.
-2. Update and maintain this project-status document.
-3. Inspect the latest `assets/index.html`.
-4. Integrate `assets/strategies/smc.js` into the correct script-loading sequence.
-5. Verify that SMC registers with the analysis engine.
-6. Verify that the analysis engine receives and safely handles SMC evidence.
-7. Test that stale data and closed-market conditions cannot produce live trade opportunities.
-8. Continue with the next independent strategy module.
+1. Reconcile this project-status document with the current repository and agreed architecture.
+2. Align `docs/BUILD_PLAN.md` with the latest architecture and development sequence.
+3. Retain `docs/CHART_ANNOTATION_CONTRACT.md` as the dedicated annotation specification.
+4. Verify SMC registration and runtime output.
+5. Define the common strategy setup output contract.
+6. Define the optional annotation output contract.
+7. Correct the existing SMC implementation using the audit findings.
+8. Integrate validated annotations into the chart.
+9. Continue with the remaining independent strategies.
+10. Implement adaptive recognition and final evaluation only after the required strategy outputs are available.
 
-Do not begin a second SMC implementation or create a duplicate SMC file.
+Do not restructure the folder arrangement again.
+
+Do not create duplicate SMC implementations.
+
+Do not begin a second chart engine or duplicate existing functionality.
 
 ---
 
-## 19. Permanent Safety and Engineering Rules
+## 23. Permanent Safety and Engineering Rules
 
 - Never fabricate prices, candles, news or analytical evidence.
 - Never force BUY or SELL.
-- WAIT is the default decision.
+- WAIT is the default when evidence is insufficient.
 - Never use stale data as fresh market evidence.
-- Never treat historical analysis as a live opportunity.
+- Never treat historical analysis as live confirmation.
 - Never treat tick volume as total global Forex volume.
-- Never assume a strategy module proves institutional activity.
-- Never allow one strategy module to make the final trade decision.
+- Never claim direct access to institutional orders.
+- Never use simple majority voting.
+- Never double-count overlapping evidence.
+- Never require supporting strategies to agree unless the primary methodology itself requires it.
+- Never treat a detected concept as a qualified setup.
+- Never treat a potential setup as a confirmed entry.
+- Never treat a confirmed analytical entry as guaranteed profit.
 - Never remove invalidation checks to increase signal frequency.
 - Never mix market-data collection with order execution.
-- Never overwrite existing user or paper-trading database records.
+- Never mix paper trading with real order execution.
+- Never overwrite existing authentication or database records.
 - Never bulk-shift historical timestamps using assumptions.
-- Preserve authentication and existing working infrastructure.
+- Preserve existing application interfaces unless an approved technical change requires modification.
 - Test every integration before declaring it complete.
-- Keep the initial release EURUSD-only until it is validated.
+- Keep the initial release EURUSD-only until it is sufficiently validated.
 
 ---
 
-## 20. Latest Verified Handover
+## 24. Latest Verified Handover
 
 As of 15 December 2026:
 
-- EURUSD remains the only active initial-release instrument.
-- Five timeframes remain in scope.
-- Cloudflare Worker and database architecture are established.
-- The market-context engine is implemented.
-- The SMC module has been committed to `assets/strategies/smc.js`.
-- The SMC module is not yet loaded by the frontend script sequence.
-- The confluence evaluator is not yet implemented.
-- BUY/SELL decisions remain disabled.
-- The paper-trading engine is still an initial risk calculator, not a complete automated trading system.
-- Historical backfill and coordinated PC bridge verification remain pending.
-- CRT requires a separate agreed methodology.
-- No claim of profitability or live-trading readiness is justified.
+### Established
 
-**Next action:** Complete the assets folder organisation, then integrate and validate the committed SMC module without duplicating existing code.
+- GitHub `main` remains the source of truth.
+- Cloudflare Worker infrastructure is established.
+- Existing user and market-data database bindings are defined.
+- The EURUSD-first configuration remains in place.
+- The five agreed timeframes remain in scope.
+- The frontend folder reorganisation has been completed.
+- The analysis engine is present in `assets/engines/`.
+- The market-context engine is present in `assets/engines/`.
+- The SMC module is present in `assets/strategies/`.
+- The frontend HTML contains the updated script paths and loads SMC after the analysis engine.
+- SMC contains automatic registration logic.
+- The analysis controller publishes `tensofx:analysis-updated`.
+- The chart engine exposes a basic annotation API.
+- The dedicated chart annotation contract has been committed.
+- The adaptive strategy recognition and confluence architecture has been documented.
+
+### Implemented but not fully verified
+
+- SMC module runtime registration.
+- Complete SMC execution through the analysis pipeline.
+- Full chart-to-analysis integration under live MT5 data.
+- End-to-end annotation rendering.
+
+### Agreed but not yet implemented
+
+- Common structured strategy setup records.
+- Optional annotation aggregation in the analysis engine.
+- Full adaptive strategy recognition.
+- Independent setup qualification for each methodology.
+- Supporting evidence and conflict evaluation.
+- Central entry-readiness and execution-eligibility assessment.
+- Full chart annotation geometry and lifecycle.
+- Automated paper-trade execution and journaling.
+
+### Still pending
+
+- SMC audit corrections.
+- ICT implementation.
+- CRT specification and implementation.
+- Trendline and Candlestick modules.
+- Volume and Volatility analysis.
+- Session and News analysis.
+- Historical backfill verification.
+- Coordinated PC-based MT5 bridge testing.
+- Automated paper trading.
+- Separate MT5 DEMO execution.
+- Forward testing.
+
+The current analysis engine still defaults to NEUTRAL bias and WAIT. No live BUY/SELL decision system or completed automated paper-trading system should be claimed.
+
+**Next checkpoint:** Align `docs/BUILD_PLAN.md` with this status and the agreed architecture before making further application-code changes.
+
+---
+
+**Final principle:** TensoFx must identify what the market actually provides, allow each methodology to validate its own opportunity, explain the evidence, mark relevant concepts and apply independent risk controls. It must never force a trade merely because the system is expected to produce a signal.
