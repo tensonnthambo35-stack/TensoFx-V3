@@ -4,21 +4,39 @@
 
   /*
    * TensoFx — Intelligent Chart Annotation Display
-   * Version: 1.2.0
+   * Version: 1.3.0
    *
    * Responsibilities:
-   * - Preserve the complete fresh annotation collection.
-   * - Associate annotations with relevant developing or
-   *   qualified setups using shared evidence.
-   * - Display only relevant setup-associated annotations.
-   * - Retain historical annotations during data interruptions.
+   * - Preserve complete fresh annotation and setup collections.
+   * - Use explicit setup IDs for annotation association.
+   * - Respect setup lifecycle and annotation relevance.
+   * - Display only eligible setup-related annotations.
+   * - Retain safe historical annotations during interruptions.
+   * - Preserve original annotation lifecycle and source timestamps.
    * - Never modify the original analysis result.
    *
-   * There is no Advanced Analysis display mode.
-   * There are no visible technical stale-data messages.
+   * There is one Intelligent Setup-Focused Display.
+   * There is no Advanced Analysis mode.
    */
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
+
+  const ACTIVE_SETUP_STATUSES = new Set([
+    'FORMING',
+    'QUALIFIED'
+  ]);
+
+  const TERMINAL_SETUP_STATUSES = new Set([
+    'INVALIDATED',
+    'EXPIRED'
+  ]);
+
+  const VALID_RELEVANCE = new Set([
+    'NONE',
+    'SUPPORTING',
+    'PRIMARY',
+    'INVALIDATION'
+  ]);
 
   let lastFreshAnnotations = [];
   let lastFreshSetups = [];
@@ -51,56 +69,91 @@
     return chart.getState() || null;
   }
 
-  function getCurrentEvidenceIds(item) {
-    return Array.isArray(item?.evidence_ids)
-      ? item.evidence_ids.filter(
-          value => typeof value === 'string' && value.length > 0
-        )
-      : [];
+  function isValidIdentity(value) {
+    return typeof value === 'string' && value.trim().length > 0;
   }
 
-  function getSupportingConcepts(setup) {
-    return Array.isArray(setup?.supporting_concepts)
-      ? setup.supporting_concepts.map(normaliseText)
-      : [];
+  function getSetupIds(annotation) {
+    if (!Array.isArray(annotation?.setup_ids)) {
+      return [];
+    }
+
+    return [
+      ...new Set(
+        annotation.setup_ids.filter(isValidIdentity)
+      )
+    ];
   }
 
-  function isDisplayEligibleSetup(setup, symbol, timeframe) {
+  function getAnnotationRelevance(annotation) {
+    const direct = normaliseText(annotation?.setup_relevance);
+
+    const nested = normaliseText(
+      annotation?.display?.setup_relevance
+    );
+
+    const relevance = VALID_RELEVANCE.has(direct)
+      ? direct
+      : nested;
+
+    return VALID_RELEVANCE.has(relevance)
+      ? relevance
+      : 'NONE';
+  }
+
+  function isEligibleSetup(setup, symbol, timeframe) {
     if (!setup || typeof setup !== 'object') {
       return false;
     }
 
     if (
       setup.timeframe !== timeframe ||
-      setup.status === 'INVALIDATED' ||
-      setup.status === 'EXPIRED'
+      (
+        setup.symbol &&
+        setup.symbol !== symbol
+      )
     ) {
       return false;
     }
 
     const status = normaliseText(setup.status);
 
-    return (
-      status === 'FORMING' ||
-      status === 'QUALIFIED'
-    );
+    if (TERMINAL_SETUP_STATUSES.has(status)) {
+      return false;
+    }
+
+    return ACTIVE_SETUP_STATUSES.has(status);
   }
 
   /*
-   * Match an annotation to a setup using evidence references
-   * or an explicitly listed supporting concept.
+   * Associations are accepted only through explicit setup IDs.
    *
-   * No setup association is invented when neither relationship
-   * is present.
+   * Evidence overlap, chart proximity and display labels
+   * must never be used to invent a setup relationship.
    */
 
   function findRelatedSetups(annotation) {
-    const annotationEvidence = getCurrentEvidenceIds(annotation);
+    const explicitIds = getSetupIds(annotation);
+
+    if (explicitIds.length === 0) {
+      return [];
+    }
+
+    const relevance = getAnnotationRelevance(annotation);
+
+    if (relevance === 'NONE') {
+      return [];
+    }
+
     const related = [];
 
     for (const setup of lastFreshSetups) {
+      if (!explicitIds.includes(setup.setup_id)) {
+        continue;
+      }
+
       if (
-        !isDisplayEligibleSetup(
+        !isEligibleSetup(
           setup,
           lastFreshSymbol,
           lastFreshTimeframe
@@ -109,26 +162,31 @@
         continue;
       }
 
-      const setupEvidence = getCurrentEvidenceIds(setup);
+      const status = normaliseText(setup.status);
 
-      const sharedEvidence = annotationEvidence.some(
-        id => setupEvidence.includes(id)
-      );
+      /*
+       * A FORMING setup may display only an explicitly
+       * designated primary component or invalidation.
+       *
+       * Supporting evidence alone is not sufficient.
+       */
 
-      const supportingConcepts = getSupportingConcepts(setup);
-
-      const matchingConcept = supportingConcepts.includes(
-        normaliseText(annotation.concept_id)
-      );
-
-      if (sharedEvidence || matchingConcept) {
-        related.push({
-          setup,
-          relationship: sharedEvidence
-            ? 'EVIDENCE_MATCH'
-            : 'SUPPORTING_CONCEPT'
-        });
+      if (
+        status === 'FORMING' &&
+        !['PRIMARY', 'INVALIDATION'].includes(relevance)
+      ) {
+        continue;
       }
+
+      if (
+        !['PRIMARY', 'SUPPORTING', 'INVALIDATION'].includes(
+          relevance
+        )
+      ) {
+        continue;
+      }
+
+      related.push(setup);
     }
 
     return related;
@@ -137,7 +195,9 @@
   function getAnnotationsForCurrentChart() {
     const state = getCurrentChartState();
 
-    if (!state) return [];
+    if (!state) {
+      return [];
+    }
 
     if (
       state.symbol !== lastFreshSymbol ||
@@ -146,19 +206,63 @@
       return [];
     }
 
-    return lastFreshAnnotations.filter(item =>
-      item &&
-      item.symbol === state.symbol &&
-      item.timeframe === state.timeframe
+    return lastFreshAnnotations.filter(annotation =>
+      annotation &&
+      annotation.symbol === state.symbol &&
+      annotation.timeframe === state.timeframe
     );
   }
 
   /*
-   * Only annotations connected to a relevant setup
-   * are displayed.
+   * Create display copies only.
    *
-   * The original annotation objects are not modified.
+   * Original analysis annotations and setup records
+   * remain unchanged.
    */
+
+  function createDisplayAnnotation(annotation, relatedSetups) {
+    const setupIds = relatedSetups
+      .map(setup => setup.setup_id)
+      .filter(isValidIdentity);
+
+    const copy = {
+      ...annotation,
+      setup_ids: setupIds,
+      setup_relevance: getAnnotationRelevance(annotation),
+      data_freshness: isStale ? 'STALE' : 'FRESH'
+    };
+
+    if (annotation.display) {
+      copy.display = {
+        ...annotation.display,
+        setup_relevance: copy.setup_relevance
+      };
+    }
+
+    /*
+     * Preserve the original source timestamp and lifecycle.
+     * Mark retained market data stale without changing
+     * the annotation's analytical status.
+     */
+
+    if (annotation.market_data) {
+      copy.market_data = {
+        ...annotation.market_data,
+        data_status: isStale
+          ? 'STALE'
+          : (
+              annotation.market_data.data_status ||
+              'FRESH'
+            )
+      };
+    } else {
+      copy.market_data = {
+        data_status: isStale ? 'STALE' : 'FRESH'
+      };
+    }
+
+    return copy;
+  }
 
   function getVisibleAnnotations() {
     const annotations = getAnnotationsForCurrentChart();
@@ -172,31 +276,9 @@
         continue;
       }
 
-      const setupIds = relatedSetups
-        .map(item => item.setup.setup_id)
-        .filter(Boolean);
-
-      const isQualified = relatedSetups.some(
-        item => normaliseText(item.setup.status) === 'QUALIFIED'
+      visible.push(
+        createDisplayAnnotation(annotation, relatedSetups)
       );
-
-      visible.push({
-        ...annotation,
-
-        setup_ids: setupIds,
-
-        setup_relevance: isQualified
-          ? 'PRIMARY'
-          : 'SUPPORTING',
-
-        importance: isQualified
-          ? 'HIGH'
-          : 'MEDIUM',
-
-        data_freshness: isStale
-          ? 'STALE'
-          : 'FRESH'
-      });
     }
 
     return visible;
@@ -213,12 +295,15 @@
   }
 
   /*
-   * Preserve the complete annotation and setup collections
-   * only when the analysis engine confirms fresh data.
+   * Capture a new snapshot only when the analysis engine
+   * confirms fresh market data.
+   *
+   * Non-fresh analysis must not replace the last valid
+   * annotation and setup collections.
    */
 
   function captureFreshAnalysis(event) {
-    const result = event.detail;
+    const result = event?.detail;
 
     if (!result || typeof result !== 'object') {
       return;
@@ -231,25 +316,44 @@
       return;
     }
 
-    lastFreshSymbol = result.symbol || null;
-    lastFreshTimeframe = result.timeframe || null;
+    if (
+      !isValidIdentity(result.symbol) ||
+      !isValidIdentity(result.timeframe)
+    ) {
+      isStale = true;
+      return;
+    }
 
-    lastFreshAnnotations = Array.isArray(result.annotations)
-      ? result.annotations.filter(item =>
-          item &&
-          typeof item === 'object' &&
-          item.symbol === lastFreshSymbol &&
-          item.timeframe === lastFreshTimeframe
+    const symbol = result.symbol;
+    const timeframe = result.timeframe;
+
+    const annotations = Array.isArray(result.annotations)
+      ? result.annotations.filter(annotation =>
+          annotation &&
+          typeof annotation === 'object' &&
+          annotation.symbol === symbol &&
+          annotation.timeframe === timeframe
         )
       : [];
 
-    lastFreshSetups = Array.isArray(result.setups)
-      ? result.setups.filter(item =>
-          item &&
-          typeof item === 'object' &&
-          item.timeframe === lastFreshTimeframe
+    const setups = Array.isArray(result.setups)
+      ? result.setups.filter(setup =>
+          setup &&
+          typeof setup === 'object' &&
+          isValidIdentity(setup.setup_id) &&
+          setup.timeframe === timeframe &&
+          (
+            !setup.symbol ||
+            setup.symbol === symbol
+          )
         )
       : [];
+
+    lastFreshSymbol = symbol;
+    lastFreshTimeframe = timeframe;
+
+    lastFreshAnnotations = annotations;
+    lastFreshSetups = setups;
 
     isStale = false;
   }
@@ -257,8 +361,8 @@
   /*
    * CAPTURE PHASE
    *
-   * Store the complete analysis before the chart's
-   * normal event listener processes it.
+   * Capture the complete analysis before normal
+   * event listeners process the same event.
    */
 
   window.addEventListener(
@@ -268,10 +372,10 @@
   );
 
   /*
-   * NORMAL EVENT PHASE
+   * DISPLAY PHASE
    *
-   * The chart engine processes the original collection.
-   * This controller then applies display filtering.
+   * The analysis and chart engines remain independent
+   * of individual strategy modules.
    */
 
   window.addEventListener(
@@ -284,8 +388,8 @@
   /*
    * OFFLINE
    *
-   * Preserve the last fresh annotation collection.
-   * Mark displayed copies as stale internally.
+   * Retain the last fresh snapshot.
+   * Display copies are marked stale internally.
    */
 
   window.addEventListener('offline', () => {
@@ -296,8 +400,8 @@
   /*
    * ONLINE
    *
-   * Restored internet connectivity does not prove
-   * that fresh broker data has arrived.
+   * Internet restoration does not prove that
+   * fresh broker data has arrived.
    */
 
   window.addEventListener('online', () => {
@@ -306,8 +410,8 @@
   });
 
   /*
-   * Candle updates may occur after a timeframe change.
-   * Re-evaluate visibility against the current chart.
+   * Re-evaluate the display after candle updates.
+   * This also handles chart timeframe changes.
    */
 
   window.addEventListener(
