@@ -1,4 +1,3 @@
-
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
@@ -189,7 +188,13 @@ function renderHomePrices() {
   if (!list || !status || !ageNote) return;
 
   const availablePairs = pairs.filter(pair => latestPrices[pair.symbol]);
-  const labels = {live:'LIVE',market_closed:'MARKET CLOSED',disconnected:'DISCONNECTED',checking:'CHECKING'};
+  const labels = {
+    live:'LIVE',
+    stale:'STALE',
+    market_closed:'MARKET CLOSED',
+    disconnected:'DISCONNECTED',
+    checking:'CHECKING'
+  };
   status.textContent = labels[connectionState] || 'CHECKING';
 
   if (!availablePairs.length) {
@@ -218,8 +223,7 @@ function renderHomePrices() {
         </span>
       </div>`;
   }).join('');
-
-  const uploadAge = lastReceivedAt
+    const uploadAge = lastReceivedAt
     ? formatAge(Math.max(0, (Date.now() - Date.parse(lastReceivedAt)) / 1000))
     : 'Unknown';
   const tickAge = lastTickTime
@@ -228,6 +232,8 @@ function renderHomePrices() {
 
   if (connectionState === 'live') {
     ageNote.textContent = 'MT5 is connected. Last upload: ' + uploadAge + '. Fresh market ticks are arriving.';
+  } else if (connectionState === 'stale') {
+    ageNote.textContent = 'The MT5 bridge is communicating, but price ticks are stale. Last upload: ' + uploadAge + '; last tick: ' + tickAge + '. Do not use these prices for a current trade decision.';
   } else if (connectionState === 'market_closed') {
     ageNote.textContent = 'MT5 is connected. Forex market is closed. Last upload: ' + uploadAge + '; last tick: ' + tickAge + '.';
   } else {
@@ -340,6 +346,7 @@ function setConnectionDisplay(state, message) {
   const configurations = {
     checking:{label:'MT5 CHECKING',title:'Checking MT5 connection',description:'Contacting the TensoFX market data service.',tag:'CHECKING',colour:'#e5b84f'},
     live:{label:'MT5 LIVE',title:'MT5 connected — live prices',description:'Recent MT5 uploads and fresh market ticks are available.',tag:'LIVE DATA',colour:'#54c99a'},
+    stale:{label:'MT5 STALE',title:'MT5 bridge communicating — price ticks stale',description:message || 'The MT5 bridge is still communicating, but fresh market ticks have not arrived. Saved prices must not be treated as live.',tag:'STALE DATA',colour:'#e5a04f'},
     market_closed:{label:'MT5 MARKET CLOSED',title:'MT5 connected — Forex market closed',description:message || 'The MT5 bridge is still communicating. The normal Forex market session is closed, so prices may remain unchanged.',tag:'MARKET CLOSED',colour:'#e5b84f'},
     disconnected:{label:'MT5 DISCONNECTED',title:'MT5 market-data feed disconnected',description:message || 'Fresh MT5 data is unavailable. Saved prices are retained for reference only.',tag:'DISCONNECTED',colour:'#e77979'}
   };
@@ -368,8 +375,7 @@ function setConnectionDisplay(state, message) {
       tag.style.borderColor = config.colour;
     }
   }
-
-  const profilePanel = $('#view-profile .panel:not(.profile-head)');
+   const profilePanel = $('#view-profile .panel:not(.profile-head)');
   if (profilePanel) {
     const headingTag = $('.panel-heading .tag', profilePanel);
     const brokerTag = $('.broker-row .tag', profilePanel);
@@ -386,6 +392,7 @@ function setConnectionDisplay(state, message) {
       diagnosticValues[1].textContent = 'TemplerFX MT5';
       diagnosticValues[2].textContent =
         state === 'live' ? 'Live prices' :
+        state === 'stale' ? 'Bridge active — ticks stale' :
         state === 'market_closed' ? 'Connected — market closed' :
         state === 'disconnected' ? 'Price feed unavailable' : 'Checking';
       diagnosticValues[3].textContent = lastReceivedAt
@@ -400,6 +407,8 @@ function setConnectionDisplay(state, message) {
     analystResponse.textContent =
       state === 'live'
         ? 'MT5 uploads and market ticks are recent. Technical analysis still requires verified candle history.'
+        : state === 'stale'
+        ? 'The MT5 bridge is communicating, but fresh price ticks are unavailable. I will not treat saved prices as live or validate a current trade setup.'
         : state === 'market_closed'
         ? 'MT5 is connected, but the normal Forex market session is closed. Historical analysis remains possible; live setups cannot be validated until fresh market ticks resume.'
         : state === 'disconnected'
@@ -423,6 +432,8 @@ function updateHomeMarketInfo() {
         ? 'Waiting for price feed'
         : connectionState === 'live'
         ? 'Fresh prices received from MT5'
+        : connectionState === 'stale'
+        ? 'MT5 bridge active — price ticks stale'
         : connectionState === 'market_closed'
         ? 'MT5 connected — Forex market closed'
         : connectionState === 'disconnected'
@@ -434,6 +445,8 @@ function updateHomeMarketInfo() {
   if (scannerTag) {
     scannerTag.textContent = connectionState === 'live'
       ? 'PRICE FEED LIVE'
+      : connectionState === 'stale'
+      ? 'STALE PRICE DATA'
       : connectionState === 'market_closed'
       ? 'MARKET CLOSED'
       : connectionState === 'disconnected'
@@ -522,12 +535,11 @@ function updateMarketData(data, source = 'api') {
   }
 
   setConnectionDisplay(
-    'disconnected',
-    'MT5 snapshots are arriving, but no fresh market ticks are available during the normal Forex session. Check the terminal connection and symbol feed. Saved prices are for reference only.'
+    'stale',
+    'The MT5 bridge is still sending regular snapshots, but the latest price tick is older than the allowed freshness window. The feed is reachable, but the price data is not fresh enough for current trade confirmation.'
   );
   return true;
 }
-
 function tickAgeIsFresh(tickTime) {
   if (!tickTime) return false;
 
@@ -574,6 +586,8 @@ $('#analystForm').addEventListener('submit', e => {
   response.dataset.userResponse = 'true';
   response.textContent = connectionState === 'live'
     ? `Your question: "${q}" MT5 uploads and market ticks are recent, but verified candle history and a full analysis engine are still required before I can confirm a trade setup.`
+    : connectionState === 'stale'
+    ? `Your question: "${q}" The MT5 bridge is communicating, but fresh price ticks are unavailable. I can explain trading concepts, but cannot verify a current market setup using stale prices.`
     : connectionState === 'market_closed'
     ? `Your question: "${q}" MT5 is connected, but the Forex market is closed. I can discuss historical context, but cannot verify a live setup until fresh ticks resume.`
     : `Your question: "${q}" The MT5 market-data feed is disconnected or unavailable. I can still explain trading concepts and methodology, but cannot verify current market conditions.`;
