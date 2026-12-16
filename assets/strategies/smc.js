@@ -1,5 +1,4 @@
-
-/*
+/* 
  * TensoFX V4 — Smart Money Concepts Engine
  * Phase 3.1: SMC Evidence Collection and Chart Annotations
  * Version: 1.2.2
@@ -272,7 +271,7 @@
     const low = priorLows.at(-1);
 
     if (!high || !low) {
-      return {
+        return {
         event: 'NONE',
         direction: 'NEUTRAL',
         level: null,
@@ -407,7 +406,9 @@
 
   function detectLiquiditySweep(bars, swings, equalLevels = null) {
     const latest = bars.at(-1);
-        swing => swing.index < bars.length - 1
+
+    const priorHighs = swings.highs.filter(
+      swing => swing.index < bars.length - 1
     );
 
     const priorLows = swings.lows.filter(
@@ -546,7 +547,7 @@
   }
 
   function detectDisplacement(bars, atr) {
-    const latest = bars.at(-1);
+        const latest = bars.at(-1);
 
     if (!latest || !atr) return null;
 
@@ -818,8 +819,9 @@
     breakResult
   ) {
     const levels = [];
-      for (const swing of swings.highs.slice(-4)) {
-      levels.push({
+
+    for (const swing of swings.highs.slice(-4)) {
+            levels.push({
         type: 'SWING_HIGH',
         price: roundPrice(swing.price),
         label: 'Confirmed swing high'
@@ -1111,8 +1113,7 @@
         'A sustained close above the cluster removes its current equal-high interpretation.'
       ));
     }
-
-    for (const pool of equalLevels.allEqualLows) {
+      for (const pool of equalLevels.allEqualLows) {
       add(annotationBase(
         context,
         stableId('SMC_EQL', context.symbol, context.timeframe, pool.lastTime),
@@ -1228,7 +1229,7 @@
           context.symbol,
           context.timeframe,
           fvg.time
-                    ),
+        ),
         'SMC_FVG',
         `${fvg.type} FVG`,
         'ZONE',
@@ -1370,7 +1371,7 @@
 
     return [{
       setup_id: stableId(
-        'SMC_FORMING',
+                'SMC_FORMING',
         context.symbol,
         context.timeframe,
         breakResult.time || liquidity.time
