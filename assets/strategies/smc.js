@@ -2,7 +2,7 @@
 /*
  * TensoFX V4 — Smart Money Concepts Engine
  * Phase 3.1: SMC Evidence Collection and Chart Annotations
- * Version: 1.2.0
+ * Version: 1.2.1
  *
  * Foundation: Smart Money Concept by Mpho Ramochela Trevor.
  *
@@ -33,7 +33,7 @@
     return;
   }
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const MODULE_NAME = 'smc';
 
   const CONFIG = Object.freeze({
@@ -542,7 +542,7 @@
         filledTime,
         displacementRange: roundPrice(middle.high - middle.low)
       });
-    }
+         }
 
     return gaps.slice(-CONFIG.maximumFvgs);
   }
@@ -969,7 +969,6 @@
       setup_relevance: 'NONE',
       display: {
         visible_by_default: false,
-        display_modes: ['ADVANCED_ANALYSIS'],
         setup_relevance: 'NONE'
       }
     };
@@ -1019,12 +1018,23 @@
     liquidity,
     breakResult,
     fvgs,
-    orderBlock
+    orderBlock,
+    setups = []
   ) {
     const annotations = [];
 
     const add = item => {
       if (item && annotations.length < CONFIG.maximumAnnotations) {
+        const relatedSetups = setups.filter(setup =>
+          Array.isArray(setup.evidence_ids) &&
+          Array.isArray(item.evidence_ids) &&
+          item.evidence_ids.some(id => setup.evidence_ids.includes(id))
+        );
+        item.setup_ids = relatedSetups.map(setup => setup.setup_id);
+        item.setup_relevance = relatedSetups.length ? 'SUPPORTING' : 'NONE';
+        if (item.display) {
+          item.display.setup_relevance = item.setup_relevance;
+        }
         annotations.push(item);
       }
     };
@@ -1076,7 +1086,7 @@
 
     for (const pool of equalLevels.allEqualHighs) {
       add(annotationBase(
-        context,
+           context,
         stableId('SMC_EQH', context.symbol, context.timeframe, pool.lastTime),
         'SMC_EQUAL_HIGHS',
         'Equal Highs',
@@ -1274,7 +1284,8 @@
     liquidity,
     fvgs,
     orderBlock,
-    swings
+    swings,
+    structure
   ) {
     const direction =
       ['BOS', 'CHOCH'].includes(breakResult.event)
@@ -1288,6 +1299,14 @@
     if (direction === 'NEUTRAL') return [];
 
     const evidenceIds = [];
+
+    if (
+      structure &&
+      structure.direction === direction &&
+      ['BULLISH', 'BEARISH'].includes(direction)
+    ) {
+      evidenceIds.push('SMC_MARKET_STRUCTURE');
+    }
 
     if (['BOS', 'CHOCH'].includes(breakResult.event)) {
       evidenceIds.push(`SMC_${breakResult.event}`);
@@ -1488,6 +1507,16 @@
       orderBlock
     );
 
+    const setups = buildSetups(
+      context,
+      breakResult,
+      liquidity,
+      fvgs,
+      orderBlock,
+      swings,
+      structure
+    );
+
     const annotations = buildAnnotations(
       context,
       swings,
@@ -1495,16 +1524,8 @@
       liquidity,
       breakResult,
       fvgs,
-      orderBlock
-    );
-
-    const setups = buildSetups(
-      context,
-      breakResult,
-      liquidity,
-      fvgs,
       orderBlock,
-      swings
+      setups
     );
 
     const notes = [
@@ -1606,4 +1627,4 @@
     `TensoFX SMC Engine v${VERSION} initialised.`,
     registration
   );
-})();
+})();     
