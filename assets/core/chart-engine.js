@@ -1,4 +1,3 @@
-
 (() => {
 'use strict';
 
@@ -498,7 +497,7 @@ const requestedSymbol = readSelectedSymbol();
 if (requestedSymbol !== currentSymbol) return;
 
 liveRequestInFlight = true;
-   try {
+     try {
 const response = await fetch(
 MARKET_DATA_API,
 {
@@ -1015,8 +1014,6 @@ Number(c.end_price)
 
 return [];
 }
-}
-
 function setAnnotations(items) {
 if (!Array.isArray(items)) {
 console.warn('TensoFX annotations must be an array.');
@@ -1498,7 +1495,7 @@ ctx,
 item,
 'takeProfit',
 'TP',
- '#62a8ed',
+'#62a8ed',
 priceY,
 left,
 width,
@@ -1580,8 +1577,7 @@ height - 10
 );
 });
 }
-
-function drawRiskLevel(
+   function drawRiskLevel(
 ctx,
 item,
 key,
@@ -2162,13 +2158,13 @@ started: Date.now()
 
 tapStart = null;
 }
+
 }
 
 targetCanvas.addEventListener('pointerup', finishPointer);
 targetCanvas.addEventListener('pointercancel', finishPointer);
 }
-
-/* -------------------------------------------------------
+   /* -------------------------------------------------------
    UI controls
 ------------------------------------------------------- */
 
