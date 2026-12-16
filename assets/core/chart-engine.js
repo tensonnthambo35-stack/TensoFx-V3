@@ -671,6 +671,10 @@ const nextSymbol = readSelectedSymbol();
 if (nextSymbol !== currentSymbol) {
 liveTick = null;
 liveCandle = null;
+candles = [];
+endIndex = 0;
+visibleCount = 100;
+verticalOffset = 0;
 }
 
 currentSymbol = nextSymbol;
@@ -720,10 +724,20 @@ if (
 result.status === 'waiting' ||
 !Array.isArray(result.bars)
 ) {
-candles = [];
-endIndex = 0;
+const retained = candles.length > 0;
 
 drawAll();
+
+if (retained) {
+hideMessage();
+setStatus('STALE HISTORY');
+
+info.textContent =
+`${currentSymbol} · ${apiTimeframe} · ` +
+`${candles.length} retained candles · ` +
+'History unavailable; displayed candles are stale.';
+} else {
+endIndex = 0;
 setStatus('WAITING');
 
 showMessage(
@@ -731,12 +745,14 @@ showMessage(
 `${currentSymbol} ${apiTimeframe}: no candle rows received for this pair and timeframe.`
 );
 
+info.textContent = 'No verified candles available.';
+}
+
 publishCandleError(
 'CANDLES_UNAVAILABLE',
 'No verified candle history is currently available.'
 );
 
-info.textContent = 'No verified candles available.';
 return;
 }
 
@@ -753,9 +769,19 @@ tick_volume: Number(bar.tick_volume || 0)
 .sort((a, b) => a.time - b.time);
 
 if (!validBars.length) {
-candles = [];
+const retained = candles.length > 0;
 
 drawAll();
+
+if (retained) {
+hideMessage();
+setStatus('STALE HISTORY');
+
+info.textContent =
+`${currentSymbol} · ${apiTimeframe} · ` +
+`${candles.length} retained candles · ` +
+'New response invalid; displayed candles are stale.';
+} else {
 setStatus('INVALID DATA');
 
 showMessage(
@@ -763,12 +789,14 @@ showMessage(
 'The API response contained no usable OHLC candles.'
 );
 
+info.textContent = 'Invalid candle response.';
+}
+
 publishCandleError(
 'INVALID_CANDLE_DATA',
 'The candle API response contained no usable OHLC candles.'
 );
 
-info.textContent = 'Invalid candle response.';
 return;
 }
 
@@ -833,16 +861,24 @@ publishCandleError(
 error.message || 'Candle retrieval failed.'
 );
 
+if (candles.length) {
+hideMessage();
+setStatus('STALE HISTORY');
+
+info.textContent =
+`${currentSymbol} · ${apiTimeframe} · ` +
+`${candles.length} retained candles · ` +
+'Service unavailable; displayed candles are stale.';
+} else {
 setStatus('API ERROR');
 
-if (!candles.length) {
 showMessage(
 'Could not retrieve candle history',
 'Check the internet connection and TensoFX Worker availability.'
 );
-}
 
 info.textContent = 'Candle service unavailable.';
+}
 }
 }
 
