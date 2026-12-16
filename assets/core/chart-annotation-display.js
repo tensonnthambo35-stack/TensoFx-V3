@@ -3,7 +3,7 @@
 
   /*
    * TensoFx — Intelligent Chart Annotation Display
-   * Version: 1.3.1
+   * Version: 1.3.2
    *
    * Responsibilities:
    * - Preserve complete fresh annotation and setup collections.
@@ -18,7 +18,7 @@
    * There is no Advanced Analysis mode.
    */
 
-  const VERSION = '1.3.1';
+  const VERSION = '1.3.2';
 
   const ACTIVE_SETUP_STATUSES = new Set([
     'FORMING',
@@ -147,8 +147,7 @@
     }
 
     const related = [];
-
-    for (const setup of lastFreshSetups) {
+        for (const setup of lastFreshSetups) {
       if (!explicitIds.includes(setup.setup_id)) {
         continue;
       }
@@ -297,7 +296,7 @@
 
   /*
    * Capture a new snapshot only when the analysis engine
-   * confirms fresh market data.
+   * confirms fresh candle data and verified live eligibility.
    *
    * Non-fresh analysis must not replace the last valid
    * annotation and setup collections.
@@ -317,17 +316,20 @@
     lastObservedMarketStatus = marketStatus || 'UNKNOWN';
 
     /*
-     * Fresh candle timestamps do not make an analysis live-eligible
-     * while the weekly Forex market is closed or its status is unknown.
-     *
-     * The analysis engine intentionally skips technical strategies in
-     * those conditions. Keep the last valid live snapshot and display
-     * it as stale instead of replacing it with an empty context-only
-     * result.
+     * Fresh candle timestamps alone do not make an analysis live-eligible.
+     * The MT5 connection, latest tick, heartbeat and connection-state
+     * observation must also pass the analysis engine's freshness checks.
+     * Keep the last valid live snapshot when any of those checks fail.
      */
+    const liveEligible =
+      result?.live_eligibility?.allowed === true &&
+      result?.connection?.live_eligible === true &&
+      normaliseText(result?.connection?.status) === 'LIVE';
+
     if (
       freshness !== 'FRESH' ||
-      marketStatus !== 'OPEN'
+      marketStatus !== 'OPEN' ||
+      !liveEligible
     ) {
       isStale = true;
       return;
@@ -374,8 +376,7 @@
 
     isStale = false;
   }
-
-  /*
+    /*
    * CAPTURE PHASE
    *
    * Capture the complete analysis before normal
@@ -400,6 +401,52 @@
     () => {
       renderAnnotations();
     }
+  );
+
+  /*
+   * MT5 CONNECTION STATE
+   *
+   * Any loss of verified live eligibility marks the retained
+   * annotations stale. A later LIVE event does not clear stale
+   * state; only a new fully eligible analysis can do that.
+   */
+
+  window.addEventListener(
+    'tensofx:connection-state-updated',
+    event => {
+      const detail = event?.detail;
+
+      const liveEligible =
+        detail?.state === 'live' &&
+        detail?.marketStatus === 'OPEN' &&
+        detail?.liveEligible === true;
+
+      if (!liveEligible) {
+        isStale = true;
+        renderAnnotations();
+      }
+    }
+  );
+
+  /*
+   * ANALYSIS OR CANDLE RETRIEVAL ERRORS
+   *
+   * Keep the last valid snapshot, but never present it as fresh.
+   */
+
+  function handleDataInterruption() {
+    isStale = true;
+    renderAnnotations();
+  }
+
+  window.addEventListener(
+    'tensofx:analysis-error',
+    handleDataInterruption
+  );
+
+  window.addEventListener(
+    'tensofx:candles-error',
+    handleDataInterruption
   );
 
   /*
@@ -475,4 +522,4 @@
     `TensoFx intelligent annotation display v${VERSION} initialised.`
   );
 
-})();     
+})();
