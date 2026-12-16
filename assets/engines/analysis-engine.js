@@ -1,7 +1,7 @@
 /*
  * TensoFX V4 — Deterministic Analysis Engine
  * Phase 2.3: Setup and Annotation Integration
- * Version: 1.3.0
+ * Version: 1.3.1
  *
  * Improvements:
  * - Candle-based freshness validation.
@@ -28,7 +28,7 @@
     return;
   }
 
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
   const SCHEMA_VERSION = '1.3';
 
   const CONFIG = Object.freeze({
@@ -39,6 +39,8 @@
     utcOffset: '+02:00',
     maxCandles: 2000,
     receiptFreshnessLimitSeconds: 180,
+    liveTickFreshnessLimitSeconds: 300,
+    connectionObservationFreshnessLimitSeconds: 30,
 
     candleFreshnessLimits: Object.freeze({
       M5: 540,
@@ -306,7 +308,7 @@
   }
 
   function getSessionLabel(activeSessions) {
-    if (
+        if (
       activeSessions.includes('LONDON') &&
       activeSessions.includes('NEW_YORK')
     ) {
@@ -616,7 +618,7 @@
         receiptAgeSeconds: null,
         market
       };
-    }
+          }
 
     if (
       typeof receivedAt !== 'string' ||
@@ -715,6 +717,195 @@
     };
   }
 
+  function assessConnectionFreshness(
+    input,
+    market,
+    now = Date.now()
+  ) {
+    const result = {
+      status: 'UNKNOWN',
+      state: 'unknown',
+      reason: 'MT5 connection state has not been verified.',
+      last_tick_time: null,
+      tick_age_seconds: null,
+      received_at: null,
+      received_age_seconds: null,
+      observed_at: null,
+      observation_age_seconds: null,
+      live_eligible: false
+    };
+
+    if (market.status === 'CLOSED') {
+      return {
+        ...result,
+        status: 'MARKET_CLOSED',
+        state: 'market_closed',
+        reason: 'The weekly Forex market is closed.'
+      };
+    }
+
+    if (market.status !== 'OPEN' || !Number.isFinite(now)) {
+      return {
+        ...result,
+        reason: 'Market status or clock could not be verified.'
+      };
+    }
+
+    if (!isPlainObject(input)) {
+      return result;
+    }
+
+    const state = typeof input.state === 'string'
+      ? input.state
+      : 'unknown';
+
+    const marketStatus = input.marketStatus;
+
+    const lastTickTime = input.lastTickTime;
+    const receivedAt = input.receivedAt;
+    const observedAt = input.observedAt;
+
+    const tickTimestamp = isPositiveNumber(lastTickTime)
+      ? lastTickTime * 1000
+      : NaN;
+
+    const receivedTimestamp = typeof receivedAt === 'string'
+      ? Date.parse(receivedAt)
+      : NaN;
+
+    const observedTimestamp = typeof observedAt === 'string'
+      ? Date.parse(observedAt)
+      : NaN;
+
+    const tickAgeSeconds = Number.isFinite(tickTimestamp)
+      ? (now - tickTimestamp) / 1000
+      : null;
+
+    const receivedAgeSeconds = Number.isFinite(receivedTimestamp)
+      ? (now - receivedTimestamp) / 1000
+      : null;
+
+    const observationAgeSeconds = Number.isFinite(observedTimestamp)
+      ? (now - observedTimestamp) / 1000
+      : null;
+
+    const details = {
+      state,
+      last_tick_time: isPositiveNumber(lastTickTime)
+        ? lastTickTime
+        : null,
+      tick_age_seconds: tickAgeSeconds,
+      received_at:
+        Number.isFinite(receivedTimestamp)
+          ? new Date(receivedTimestamp).toISOString()
+          : null,
+      received_age_seconds: receivedAgeSeconds,
+      observed_at:
+        Number.isFinite(observedTimestamp)
+          ? new Date(observedTimestamp).toISOString()
+          : null,
+      observation_age_seconds: observationAgeSeconds,
+      live_eligible: false
+    };
+
+    if (state === 'disconnected') {
+      return {
+        ...result,
+        ...details,
+        status: 'DISCONNECTED',
+        reason: 'The MT5 market-data bridge is disconnected.'
+      };
+    }
+
+    if (state === 'stale') {
+      return {
+        ...result,
+        ...details,
+        status: 'STALE',
+        reason: 'The MT5 bridge is communicating, but its market ticks are stale.'
+      };
+    }
+
+    if (
+      state !== 'live' ||
+      marketStatus !== 'OPEN' ||
+      input.liveEligible !== true
+    ) {
+      return {
+        ...result,
+        ...details,
+        reason: 'The MT5 connection has not confirmed live eligibility.'
+      };
+    }
+
+    if (
+      !Number.isFinite(tickAgeSeconds) ||
+      !Number.isFinite(receivedAgeSeconds) ||
+      !Number.isFinite(observationAgeSeconds)
+    ) {
+      return {
+        ...result,
+        ...details,
+        reason: 'Required MT5 tick, heartbeat or observation timestamps are missing or invalid.'
+      };
+    }
+
+    if (
+      tickAgeSeconds < -60 ||
+      receivedAgeSeconds < -60 ||
+      observationAgeSeconds < -60
+    ) {
+      return {
+        ...result,
+        ...details,
+        reason: 'An MT5 connection timestamp is unexpectedly in the future.'
+      };
+    }
+
+    if (
+      observationAgeSeconds >
+      CONFIG.connectionObservationFreshnessLimitSeconds
+    ) {
+      return {
+        ...result,
+        ...details,
+        reason: 'The latest MT5 connection-state observation is too old.'
+      };
+    }
+
+    if (
+      receivedAgeSeconds >
+      CONFIG.receiptFreshnessLimitSeconds
+    ) {
+      return {
+        ...result,
+        ...details,
+        status: 'DISCONNECTED',
+        reason: 'The MT5 bridge heartbeat is too old.'
+      };
+    }
+
+    if (
+      tickAgeSeconds >
+      CONFIG.liveTickFreshnessLimitSeconds
+    ) {
+      return {
+        ...result,
+        ...details,
+        status: 'STALE',
+        reason: 'The latest MT5 market tick is older than the live freshness limit.'
+      };
+    }
+
+    return {
+      ...result,
+      ...details,
+      status: 'LIVE',
+      reason: 'MT5 heartbeat, market tick and connection observation are fresh.',
+      live_eligible: true
+    };
+  }
+
   function createEmptyContext() {
     return {
       trend: 'UNASSESSED',
@@ -737,7 +928,7 @@
         status: 'UNVERIFIED',
         freshness: 'UNKNOWN',
         age_seconds: null,
-        candle_age_seconds: null,
+                candle_age_seconds: null,
         receipt_age_seconds: null,
         candle_count: 0,
         first_candle_at: null,
@@ -753,6 +944,16 @@
       },
 
       market_context: createEmptyContext(),
+      connection: {
+        status: 'UNKNOWN',
+        state: 'unknown',
+        reason: 'MT5 connection state has not been verified.',
+        live_eligible: false
+      },
+      live_eligibility: {
+        allowed: false,
+        reason: 'Live eligibility has not been verified.'
+      },
       bias: 'NEUTRAL',
       decision: 'WAIT',
       evidence_quality: 'INSUFFICIENT',
@@ -1037,8 +1238,7 @@
         ? value
         : null;
     }
-
-    if (Array.isArray(value)) {
+     if (Array.isArray(value)) {
       return value
         .slice(0, 30)
         .map(item => normaliseMetadataValue(item, depth + 1));
@@ -1347,7 +1547,7 @@
         importanceRank[current.importance]
       ) {
         current.importance = item.importance;
-      }
+       }
 
       if (
         terminalLifecycles.includes(item.lifecycle) ||
@@ -1482,7 +1682,8 @@
 
     const liveAnalysisAllowed =
       context.data.freshness === 'FRESH' &&
-      context.market.status === 'OPEN';
+      context.market.status === 'OPEN' &&
+      context.live_eligibility?.allowed === true;
 
     for (const [name, analyser] of modules.entries()) {
       const isMarketContextModule =
@@ -1656,7 +1857,7 @@
           setups: moduleSetups,
           annotations: moduleAnnotations,
           notes,
-          warnings: moduleWarnings
+                    warnings: moduleWarnings
         });
 
         executed.push(name);
@@ -1749,6 +1950,32 @@
       timeframe
     );
 
+    const connection = assessConnectionFreshness(
+      input.connection_state,
+      market
+    );
+
+    const liveEligibility = {
+      allowed:
+        freshness.status === 'FRESH' &&
+        market.status === 'OPEN' &&
+        connection.live_eligible === true,
+      reason: null
+    };
+
+    if (freshness.status !== 'FRESH') {
+      liveEligibility.reason = freshness.reason;
+    } else if (market.status !== 'OPEN') {
+      liveEligibility.reason = 'The weekly Forex market is not open.';
+    } else if (!connection.live_eligible) {
+      liveEligibility.reason = connection.reason;
+    } else {
+      liveEligibility.reason = 'Candle data and MT5 connection are fresh.';
+    }
+
+    result.connection = connection;
+    result.live_eligibility = liveEligibility;
+
     result.market = {
       status: market.status,
       reason: market.reason,
@@ -1798,6 +2025,13 @@
       ));
     }
 
+    if (!liveEligibility.allowed) {
+      result.warnings.push(createIssue(
+        'LIVE_ANALYSIS_NOT_ELIGIBLE',
+        liveEligibility.reason
+      ));
+    }
+
     const immutableBars = Object.freeze(
       bars.map(bar => Object.freeze({ ...bar }))
     );
@@ -1814,12 +2048,22 @@
       ])
     });
 
+    const immutableConnection = Object.freeze({
+      ...connection
+    });
+
+    const immutableLiveEligibility = Object.freeze({
+      ...liveEligibility
+    });
+
     const context = Object.freeze({
       symbol,
       timeframe,
       bars: immutableBars,
       data: immutableData,
-      market: immutableMarket
+      market: immutableMarket,
+      connection: immutableConnection,
+      live_eligibility: immutableLiveEligibility
     });
 
     const registeredNames = [...modules.keys()];
@@ -1881,6 +2125,7 @@
 
     validateCandles,
     assessFreshness,
+    assessConnectionFreshness,
     assessMarketSession,
     registerModule,
     unregisterModule,
