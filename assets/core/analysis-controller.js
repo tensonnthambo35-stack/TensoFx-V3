@@ -1,8 +1,8 @@
 
 /*
  * TensoFX V4 — Analysis Controller
- * Phase 2.2: Chart-to-Analysis and Analyst UI Integration
- * Version: 1.2.1
+ * Phase 3: Analyst Data-Interruption Safety
+ * Version: 1.3.0
  *
  * Responsibilities:
  * - Receive candle updates from chart-engine.js.
@@ -10,12 +10,16 @@
  * - Store and publish structured analysis.
  * - Render readable results in the Analyst interface.
  * - Display real candle and Worker receipt ages.
+ * - Mark previously generated analysis as interrupted when
+ *   its underlying data or connection becomes unavailable.
  *
  * Safety:
  * - Never invent market data or evidence.
  * - Never manufacture BUY or SELL signals.
  * - WAIT remains the default when evidence is insufficient.
  * - Never describe historical data as live data.
+ * - An interruption never counts as a new analysis.
+ * - Recovery requires a new valid candle analysis.
  */
 
 (() => {
@@ -28,11 +32,12 @@
     return;
   }
 
-  const VERSION = '1.2.1';
+  const VERSION = '1.3.0';
 
   let processedUpdates = 0;
   let failedUpdates = 0;
   let latestAnalysis = null;
+  let latestInterruption = null;
 
   const CONNECTION_STATES = Object.freeze([
     'checking',
@@ -179,7 +184,8 @@
       return null;
     }).filter(Boolean);
   }
-    function buildAnalysisMessage(result) {
+
+  function buildAnalysisMessage(result) {
     const data = result.data || {};
     const market = result.market || {};
     const context = result.market_context || {};
@@ -250,7 +256,11 @@
     ];
 
     if (evidence.length > 0) {
-      lines.push('', 'IDENTIFIED EVIDENCE', '--------------------------------');
+      lines.push(
+        '',
+        'IDENTIFIED EVIDENCE',
+        '--------------------------------'
+      );
 
       evidence.forEach((item, index) => {
         lines.push(
@@ -345,9 +355,25 @@
     return lines.join('\n');
   }
 
+  function getInterruptionStatus() {
+    if (!latestInterruption) {
+      return null;
+    }
+
+    return latestInterruption.status || 'STALE DATA';
+  }
+
+  function getInterruptionMessage() {
+    if (!latestInterruption) {
+      return '';
+    }
+
+    return latestInterruption.message ||
+      'The previous analysis is retained for reference, but its current data status cannot be verified.';
+  }
+
   function renderAnalysis(result) {
     const response = getElement('#analystResponse');
-
     const analystCard = getElement('.analyst-card');
 
     const statusTag = analystCard
@@ -361,22 +387,76 @@
       return;
     }
 
-    response.textContent = buildAnalysisMessage(result);
+    let message = buildAnalysisMessage(result);
 
-    // Preserve the report's line breaks on mobile and desktop.
+    if (latestInterruption) {
+      message +=
+        '\n\n' +
+        'DATA INTERRUPTION NOTICE\n' +
+        '--------------------------------\n' +
+        getInterruptionMessage() +
+        '\nThe analysis below is the last available report, not a new live analysis.';
+    }
+
+    response.textContent = message;
+
     response.style.whiteSpace = 'pre-wrap';
     response.style.overflowWrap = 'anywhere';
     response.style.lineHeight = '1.65';
 
-    // Prevent the legacy connection placeholder from
-    // overwriting the structured analysis report.
     response.dataset.userResponse = 'true';
 
     if (statusTag) {
-      statusTag.textContent = getDataStatus(result);
+      statusTag.textContent =
+        getInterruptionStatus() || getDataStatus(result);
     }
 
     response.scrollTop = 0;
+  }
+
+  function applyInterruption(status, message, detail = {}) {
+    latestInterruption = Object.freeze({
+      status,
+      message,
+      occurredAt: new Date().toISOString(),
+      detail
+    });
+
+    if (latestAnalysis) {
+      renderAnalysis(latestAnalysis);
+    } else {
+      const statusTag = getElement('.analyst-card .tag');
+
+      if (statusTag) {
+        statusTag.textContent = status;
+      }
+
+      const response = getElement('#analystResponse');
+
+      if (response) {
+        response.textContent =
+          'TENSOFX DATA STATUS\n' +
+          '--------------------------------\n' +
+          message +
+          '\nNo valid analysis is currently available.';
+        response.style.whiteSpace = 'pre-wrap';
+      }
+    }
+
+    window.dispatchEvent(
+      new CustomEvent('tensofx:analysis-interrupted', {
+        detail: {
+          status,
+          message,
+          occurred_at: latestInterruption.occurredAt,
+          ...detail
+        }
+      })
+    );
+  }
+
+  function clearInterruption() {
+    latestInterruption = null;
   }
 
   function publishError(code, message, detail = {}) {
@@ -398,7 +478,8 @@
       error
     );
   }
-    function handleConnectionStateUpdate(event) {
+
+  function handleConnectionStateUpdate(event) {
     const detail = event && event.detail;
 
     if (!detail || typeof detail !== 'object') {
@@ -412,6 +493,11 @@
         observedAt: null,
         liveEligible: false
       });
+
+      applyInterruption(
+        'UNVERIFIED DATA',
+        'The MT5 connection state could not be verified.'
+      );
 
       return;
     }
@@ -451,6 +537,93 @@
         marketStatus === 'OPEN' &&
         detail.liveEligible === true
     });
+
+    if (marketStatus === 'CLOSED' || state === 'market_closed') {
+      applyInterruption(
+        'MARKET CLOSED',
+        'The Forex market is closed. The previous analysis is retained for historical reference only. It is not live market confirmation.',
+        { connection_state: state }
+      );
+
+      return;
+    }
+
+    if (state === 'disconnected') {
+      applyInterruption(
+        'MT5 DISCONNECTED',
+        'The MT5 bridge is disconnected. The previous analysis is retained for reference only. No fresh market decision can be confirmed.',
+        { connection_state: state }
+      );
+
+      return;
+    }
+
+    if (state === 'stale') {
+      applyInterruption(
+        'STALE DATA',
+        'The MT5 bridge is not providing sufficiently fresh market ticks. The previous analysis is retained for reference only.',
+        { connection_state: state }
+      );
+
+      return;
+    }
+
+    if (
+      state !== 'live' ||
+      latestConnectionState.liveEligible !== true
+    ) {
+      applyInterruption(
+        'UNVERIFIED DATA',
+        'The MT5 connection is not currently eligible for live analysis. The previous report is retained for reference only.',
+        { connection_state: state }
+      );
+    }
+  }
+
+  function handleCandleError(event) {
+    const detail = event && event.detail
+      ? event.detail
+      : {};
+
+    const code =
+      typeof detail.code === 'string'
+        ? detail.code
+        : 'CANDLE_RETRIEVAL_FAILED';
+
+    const message =
+      typeof detail.message === 'string'
+        ? detail.message
+        : 'Candle retrieval failed.';
+
+    applyInterruption(
+      'STALE DATA',
+      `Candle retrieval was interrupted (${code}). ${message} The previous analysis is retained for reference only and must not be treated as fresh.`,
+      {
+        error_code: code,
+        error_detail: detail.detail || null
+      }
+    );
+  }
+
+  function handleBrowserOffline() {
+    applyInterruption(
+      'BROWSER OFFLINE',
+      'The browser has lost its network connection. The previous analysis is retained for reference only. Reconnection alone does not make this report fresh; new verified candles must be analysed.',
+      { source: 'browser_offline_event' }
+    );
+  }
+
+  function handleBrowserOnline() {
+    // Deliberately do not clear the interruption here.
+    // A network connection returning is not proof that
+    // fresh broker candles have been received and analysed.
+    if (latestInterruption) {
+      applyInterruption(
+        latestInterruption.status,
+        'The browser connection has returned, but fresh market data has not yet been analysed. The previous report remains stale until a new valid candle update arrives.',
+        { source: 'browser_online_waiting_for_candles' }
+      );
+    }
   }
 
   function handleCandleUpdate(event) {
@@ -509,6 +682,10 @@
 
       processedUpdates += 1;
 
+      // A new analysis replaces the interrupted report.
+      // Its own freshness assessment remains authoritative.
+      clearInterruption();
+
       renderAnalysis(result);
 
       window.dispatchEvent(
@@ -540,6 +717,12 @@
           failed_updates: failedUpdates
         }
       );
+
+      applyInterruption(
+        'UNVERIFIED DATA',
+        'A new candle update could not be analysed. The previous report is retained for reference only.',
+        { error: error.message || 'Unknown analysis error.' }
+      );
     }
   }
 
@@ -553,6 +736,21 @@
     handleCandleUpdate
   );
 
+  window.addEventListener(
+    'tensofx:candles-error',
+    handleCandleError
+  );
+
+  window.addEventListener(
+    'offline',
+    handleBrowserOffline
+  );
+
+  window.addEventListener(
+    'online',
+    handleBrowserOnline
+  );
+
   window.TensoFxAnalysisController = Object.freeze({
     version: VERSION,
 
@@ -563,12 +761,17 @@
         processed_updates: processedUpdates,
         failed_updates: failedUpdates,
         latest_analysis: latestAnalysis,
+        latest_interruption: latestInterruption,
         connection_state: latestConnectionState
       };
     },
 
     getLatestAnalysis() {
       return latestAnalysis;
+    },
+
+    getLatestInterruption() {
+      return latestInterruption;
     },
 
     renderLatestAnalysis() {
