@@ -616,7 +616,7 @@ close: bid
 
 } else {
 liveCandle = null;
-}
+  }
 
 drawAll();
 
@@ -647,6 +647,21 @@ drawAll();
 } finally {
 liveRequestInFlight = false;
 }
+}
+
+function publishCandleError(code, message, detail = {}) {
+window.dispatchEvent(
+new CustomEvent('tensofx:candles-error', {
+detail: {
+code,
+message,
+symbol: currentSymbol,
+timeframe: TIMEFRAME_MAP[selectedTimeframe] || selectedTimeframe,
+occurred_at: new Date().toISOString(),
+detail
+}
+})
+);
 }
 
 async function loadCandles() {
@@ -716,6 +731,11 @@ showMessage(
 `${currentSymbol} ${apiTimeframe}: no candle rows received for this pair and timeframe.`
 );
 
+publishCandleError(
+'CANDLES_UNAVAILABLE',
+'No verified candle history is currently available.'
+);
+
 info.textContent = 'No verified candles available.';
 return;
 }
@@ -741,6 +761,11 @@ setStatus('INVALID DATA');
 showMessage(
 'Candle data could not be validated',
 'The API response contained no usable OHLC candles.'
+);
+
+publishCandleError(
+'INVALID_CANDLE_DATA',
+'The candle API response contained no usable OHLC candles.'
 );
 
 info.textContent = 'Invalid candle response.';
@@ -801,6 +826,11 @@ if (thisRequest !== requestNumber) return;
 console.error(
 'TensoFX candle retrieval failed:',
 error
+);
+
+publishCandleError(
+'CANDLE_RETRIEVAL_FAILED',
+error.message || 'Candle retrieval failed.'
 );
 
 setStatus('API ERROR');
@@ -894,8 +924,7 @@ typeof item.coordinates !== 'object'
 
 const c = item.coordinates;
 const geometry = String(item.geometry).toUpperCase();
-
-if (geometry === 'LINE' || geometry === 'MARKER') {
+   if (geometry === 'LINE' || geometry === 'MARKER') {
 const time = geometry === 'LINE'
 ? c.start_time
 : c.time;
@@ -1513,7 +1542,7 @@ latest.time === candles[candles.length - 1].time;
 
 const currentLiveTick =
 latestIsVisibleForMarker ? getLiveTickForChart() : null;
-
+   
 const hasLivePrice = Boolean(currentLiveTick);
 
 const markerPrice =
@@ -1822,7 +1851,7 @@ expandedView
 button.classList.toggle(
 'selected',
 button.dataset.value === selectedTimeframe
-);
+     );
 });
 
 document.getElementById('tensofxExpandedTitle').textContent =
@@ -2027,6 +2056,7 @@ pts[1].y - pts[0].y
 drag = null;
 tapStart = null;
 }
+
 });
 
 targetCanvas.addEventListener('pointermove', event => {
@@ -2105,6 +2135,7 @@ drawAll();
 
 drag.y = event.clientY;
 }
+
 });
 
 function finishPointer(event) {
@@ -2131,7 +2162,7 @@ const y = event.clientY - bounds.top;
 
 const match = annotationHitTest(
 targetCanvas,
-x,
+  x,
 y
 );
 
@@ -2432,4 +2463,4 @@ console.info(
 'TensoFX advanced chart engine v2.0.0 initialised.'
 );
 
-})();
+})();   
