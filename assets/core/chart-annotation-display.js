@@ -1,10 +1,9 @@
-
 (() => {
   'use strict';
 
   /*
    * TensoFx — Intelligent Chart Annotation Display
-   * Version: 1.3.0
+   * Version: 1.3.1
    *
    * Responsibilities:
    * - Preserve complete fresh annotation and setup collections.
@@ -19,7 +18,7 @@
    * There is no Advanced Analysis mode.
    */
 
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
 
   const ACTIVE_SETUP_STATUSES = new Set([
     'FORMING',
@@ -45,6 +44,8 @@
   let lastFreshTimeframe = null;
 
   let isStale = false;
+  let lastObservedMarketStatus = 'UNKNOWN';
+  let lastObservedFreshness = 'UNKNOWN';
 
   function normaliseText(value) {
     return String(value || '').trim().toUpperCase();
@@ -226,7 +227,7 @@
       .filter(isValidIdentity);
 
     const copy = {
-      ...annotation,
+       ...annotation,
       setup_ids: setupIds,
       setup_relevance: getAnnotationRelevance(annotation),
       data_freshness: isStale ? 'STALE' : 'FRESH'
@@ -310,8 +311,24 @@
     }
 
     const freshness = getFreshness(result);
+    const marketStatus = normaliseText(result?.market?.status);
 
-    if (freshness !== 'FRESH') {
+    lastObservedFreshness = freshness;
+    lastObservedMarketStatus = marketStatus || 'UNKNOWN';
+
+    /*
+     * Fresh candle timestamps do not make an analysis live-eligible
+     * while the weekly Forex market is closed or its status is unknown.
+     *
+     * The analysis engine intentionally skips technical strategies in
+     * those conditions. Keep the last valid live snapshot and display
+     * it as stale instead of replacing it with an empty context-only
+     * result.
+     */
+    if (
+      freshness !== 'FRESH' ||
+      marketStatus !== 'OPEN'
+    ) {
       isStale = true;
       return;
     }
@@ -437,6 +454,10 @@
         mode: 'INTELLIGENT',
         stale: isStale,
 
+        observedFreshness: lastObservedFreshness,
+
+        observedMarketStatus: lastObservedMarketStatus,
+
         storedAnnotations: lastFreshAnnotations.length,
 
         storedSetups: lastFreshSetups.length,
@@ -454,4 +475,4 @@
     `TensoFx intelligent annotation display v${VERSION} initialised.`
   );
 
-})();
+})();     
