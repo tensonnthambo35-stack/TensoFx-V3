@@ -2,7 +2,7 @@
 /*
  * TensoFX V4 — Analysis Controller
  * Phase 2.2: Chart-to-Analysis and Analyst UI Integration
- * Version: 1.2.0
+ * Version: 1.2.1
  *
  * Responsibilities:
  * - Receive candle updates from chart-engine.js.
@@ -28,11 +28,30 @@
     return;
   }
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
 
   let processedUpdates = 0;
   let failedUpdates = 0;
   let latestAnalysis = null;
+
+  const CONNECTION_STATES = Object.freeze([
+    'checking',
+    'live',
+    'stale',
+    'market_closed',
+    'disconnected'
+  ]);
+
+  let latestConnectionState = Object.freeze({
+    state: 'unknown',
+    lastTickTime: null,
+    tickAgeSeconds: null,
+    receivedAt: null,
+    receivedAgeSeconds: null,
+    marketStatus: 'UNKNOWN',
+    observedAt: null,
+    liveEligible: false
+  });
 
   function getElement(selector) {
     return document.querySelector(selector);
@@ -160,8 +179,7 @@
       return null;
     }).filter(Boolean);
   }
-
-  function buildAnalysisMessage(result) {
+    function buildAnalysisMessage(result) {
     const data = result.data || {};
     const market = result.market || {};
     const context = result.market_context || {};
@@ -380,6 +398,60 @@
       error
     );
   }
+    function handleConnectionStateUpdate(event) {
+    const detail = event && event.detail;
+
+    if (!detail || typeof detail !== 'object') {
+      latestConnectionState = Object.freeze({
+        state: 'unknown',
+        lastTickTime: null,
+        tickAgeSeconds: null,
+        receivedAt: null,
+        receivedAgeSeconds: null,
+        marketStatus: 'UNKNOWN',
+        observedAt: null,
+        liveEligible: false
+      });
+
+      return;
+    }
+
+    const state = CONNECTION_STATES.includes(detail.state)
+      ? detail.state
+      : 'unknown';
+
+    const marketStatus =
+      detail.marketStatus === 'OPEN' ||
+      detail.marketStatus === 'CLOSED'
+        ? detail.marketStatus
+        : 'UNKNOWN';
+
+    latestConnectionState = Object.freeze({
+      state,
+      lastTickTime: Number.isFinite(detail.lastTickTime)
+        ? detail.lastTickTime
+        : null,
+      tickAgeSeconds: Number.isFinite(detail.tickAgeSeconds)
+        ? detail.tickAgeSeconds
+        : null,
+      receivedAt:
+        typeof detail.receivedAt === 'string'
+          ? detail.receivedAt
+          : null,
+      receivedAgeSeconds: Number.isFinite(detail.receivedAgeSeconds)
+        ? detail.receivedAgeSeconds
+        : null,
+      marketStatus,
+      observedAt:
+        typeof detail.observedAt === 'string'
+          ? detail.observedAt
+          : null,
+      liveEligible:
+        state === 'live' &&
+        marketStatus === 'OPEN' &&
+        detail.liveEligible === true
+    });
+  }
 
   function handleCandleUpdate(event) {
     try {
@@ -422,7 +494,8 @@
         symbol,
         timeframe,
         received_at,
-        bars
+        bars,
+        connection_state: latestConnectionState
       });
 
       if (!result || typeof result !== 'object') {
@@ -471,6 +544,11 @@
   }
 
   window.addEventListener(
+    'tensofx:connection-state-updated',
+    handleConnectionStateUpdate
+  );
+
+  window.addEventListener(
     'tensofx:candles-updated',
     handleCandleUpdate
   );
@@ -484,7 +562,8 @@
         listening: true,
         processed_updates: processedUpdates,
         failed_updates: failedUpdates,
-        latest_analysis: latestAnalysis
+        latest_analysis: latestAnalysis,
+        connection_state: latestConnectionState
       };
     },
 
