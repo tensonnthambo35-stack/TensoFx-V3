@@ -498,8 +498,7 @@ const requestedSymbol = readSelectedSymbol();
 if (requestedSymbol !== currentSymbol) return;
 
 liveRequestInFlight = true;
-
-try {
+   try {
 const response = await fetch(
 MARKET_DATA_API,
 {
@@ -943,12 +942,37 @@ if (direction === 'BEARISH') return '#e77979';
 return '#e5b84f';
 }
 
+function annotationFreshness(item) {
+return String(
+item.data_freshness ||
+item.market_data?.data_status ||
+'UNKNOWN'
+).toUpperCase();
+}
+
+function annotationLabel(item, maximumLength = 30) {
+const label = String(item.label || 'Chart annotation');
+const freshness = annotationFreshness(item);
+const marker = freshness === 'STALE'
+? ' [STALE]'
+: freshness === 'UNKNOWN'
+? ' [UNKNOWN]'
+: '';
+
+return (
+label.slice(0, Math.max(0, maximumLength - marker.length)) +
+marker
+);
+}
+
 function annotationStyle(item) {
 const status = String(item.status || 'DETECTED').toUpperCase();
+const freshness = annotationFreshness(item);
+const stale = freshness !== 'FRESH';
 
 return {
 colour: annotationColour(item),
-dashed: [
+dashed: stale || [
 'DETECTED',
 'CANDIDATE',
 'PARTIALLY_MITIGATED',
@@ -956,11 +980,13 @@ dashed: [
 'INVALIDATED',
 'EXPIRED'
 ].includes(status),
-muted: [
+muted: stale || [
 'FULLY_MITIGATED',
 'INVALIDATED',
 'EXPIRED'
 ].includes(status),
+freshness,
+stale,
 status
 };
 }
@@ -988,6 +1014,7 @@ Number(c.end_price)
 }
 
 return [];
+}
 }
 
 function setAnnotations(items) {
@@ -1265,14 +1292,14 @@ const x2 = c.end_time === null
 if (x1 !== null && x2 !== null) {
 ctx.beginPath();
 ctx.moveTo(Math.max(left, x1), y);
-ctx.lineTo(Math.min(width - right, x2), y);
+ctx.lineTo(Math.min(width - right, x2));
 ctx.stroke();
 
 ctx.font = 'bold 9px system-ui';
 ctx.textAlign = 'left';
 
 ctx.fillText(
-item.label.slice(0, 30),
+annotationLabel(item, 30),
 left + 3,
 Math.max(top + 7, y - 7)
 );
@@ -1330,7 +1357,7 @@ ctx.font = 'bold 9px system-ui';
 ctx.textAlign = 'left';
 
 ctx.fillText(
-item.label.slice(0, 32),
+annotationLabel(item, 32),
 drawX + 3,
 Math.max(top + 8, drawY + 10)
 );
@@ -1362,7 +1389,7 @@ ctx.font = 'bold 9px system-ui';
 ctx.textAlign = 'left';
 
 ctx.fillText(
-item.label.slice(0, 25),
+annotationLabel(item, 25),
 Math.min(width - right - 80, x + 7),
 Math.max(top + 8, y - 9)
 );
@@ -1402,7 +1429,7 @@ ctx.font = 'bold 9px system-ui';
 ctx.textAlign = 'left';
 
 ctx.fillText(
-item.label.slice(0, 25),
+annotationLabel(item, 25),
 Math.max(left, Math.min(x1, x2)),
 Math.max(top + 8, Math.min(y1, y2) - 8)
 );
@@ -1471,7 +1498,7 @@ ctx,
 item,
 'takeProfit',
 'TP',
-'#62a8ed',
+ '#62a8ed',
 priceY,
 left,
 width,
@@ -1671,6 +1698,10 @@ const fields = [
 ['Geometry', item.geometry],
 ['Direction', item.direction],
 ['Status', item.status],
+['Data freshness', annotationFreshness(item)],
+['Source timestamp', item.market_data?.source_timestamp ?? item.source_timestamp],
+['Setup relevance', item.setup_relevance || item.display?.setup_relevance],
+['Setup IDs', (item.setup_ids || []).join(', ')],
 ['Annotation ID', item.annotation_id],
 ['Strategy', (item.strategy_ids || []).join(', ')],
 ['Evidence IDs', (item.evidence_ids || []).join(', ')],
@@ -1967,7 +1998,7 @@ event.preventDefault();
 
 try {
 targetCanvas.setPointerCapture(event.pointerId);
-} catch (_) {}
+   } catch (_) {}
 
 pointers.set(event.pointerId, {
 x: event.clientX,
@@ -2252,33 +2283,17 @@ syncPairSelectors();
 ------------------------------------------------------- */
 
 /*
- * The Analysis Controller already publishes:
- * tensofx:analysis-updated
+ * The Intelligent Annotation Display controller is the sole
+ * publisher of chart annotations.
  *
- * The Analysis Engine validates and aggregates annotations.
- * This chart consumes that shared collection without importing
- * or depending on any individual strategy module.
+ * It captures only validated fresh analysis, applies the shared
+ * setup-focused visibility policy, and republishes retained
+ * annotations with their original freshness metadata.
+ *
+ * The chart engine does not consume raw analysis events directly.
+ * This prevents unfiltered or stale analysis from replacing the
+ * controller's retained display snapshot.
  */
-
-window.addEventListener(
-'tensofx:analysis-updated',
-event => {
-const result = event.detail;
-
-if (!result || typeof result !== 'object') return;
-
-if (
-result.symbol !== currentSymbol ||
-result.timeframe !== selectedTimeframe
-) return;
-
-setAnnotations(
-Array.isArray(result.annotations)
-? result.annotations
-: []
-);
-}
-);
 
 /*
  * When a new candle timeframe is selected, old timeframe
