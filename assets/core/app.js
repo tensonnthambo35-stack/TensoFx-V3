@@ -183,7 +183,7 @@ function isForexMarketClosed(date = new Date()) {
 // Render the saved market snapshot on the Home dashboard.
 function renderHomePrices() {
   const list = $('#homeMarketList');
-  const status = $('#homePriceStatus');
+    const status = $('#homePriceStatus');
   const ageNote = $('#homePriceAge');
   if (!list || !status || !ageNote) return;
 
@@ -340,6 +340,47 @@ $('#chartFav').addEventListener('click', () => {
   showToast('Favourites updated');
 });
 
+// Publish the validated MT5 connection and freshness state for other
+// application modules. Consumers must treat liveEligible as false unless
+// the bridge heartbeat, market tick and normal Forex session are all valid.
+function publishConnectionState(state) {
+  const now = Date.now();
+  const tickAgeSeconds = Number.isFinite(lastTickTime)
+    ? (now / 1000) - lastTickTime
+    : null;
+  const receivedTimestamp = lastReceivedAt
+    ? Date.parse(lastReceivedAt)
+    : NaN;
+  const receivedAgeSeconds = Number.isFinite(receivedTimestamp)
+    ? (now - receivedTimestamp) / 1000
+    : null;
+  const marketStatus = isForexMarketClosed(new Date(now))
+    ? 'CLOSED'
+    : 'OPEN';
+
+  const liveEligible =
+    state === 'live' &&
+    marketStatus === 'OPEN' &&
+    Number.isFinite(tickAgeSeconds) &&
+    tickAgeSeconds >= -60 &&
+    tickAgeSeconds <= LIVE_TICK_AGE &&
+    Number.isFinite(receivedAgeSeconds) &&
+    receivedAgeSeconds >= -60 &&
+    receivedAgeSeconds <= CONNECTION_TIMEOUT;
+    window.dispatchEvent(new CustomEvent('tensofx:connection-state-updated', {
+    detail: {
+      state,
+      lastTickTime: Number.isFinite(lastTickTime) ? lastTickTime : null,
+      tickAgeSeconds,
+      receivedAt: lastReceivedAt || null,
+      receivedAgeSeconds,
+      marketStatus,
+      observedAt: new Date(now).toISOString(),
+      liveEligible
+    }
+  }));
+}
+
 function setConnectionDisplay(state, message) {
   connectionState = state;
   lastFeedMessage = message;
@@ -417,6 +458,7 @@ function setConnectionDisplay(state, message) {
   }
   updateHomeMarketInfo();
   renderHomePrices();
+  publishConnectionState(state);
 }
 
 function updateHomeMarketInfo() {
@@ -509,8 +551,7 @@ function updateMarketData(data, source = 'api') {
   }
 
   saveMarketSnapshot(data);
-
-  // Each accepted snapshot is a bridge heartbeat. 180 seconds allows
+    // Each accepted snapshot is a bridge heartbeat. 180 seconds allows
   // several missed 5-second uploads before declaring the feed disconnected.
   if (receivedAge > CONNECTION_TIMEOUT) {
     setConnectionDisplay(
