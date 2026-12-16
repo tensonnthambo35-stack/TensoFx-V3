@@ -995,7 +995,7 @@
     const levels = [];
 
     for (const swing of swings.highs.slice(-4)) {
-          levels.push({
+         levels.push({
         type: 'SWING_HIGH',
         price: roundPrice(swing.price),
         label: 'Confirmed swing high'
@@ -1407,7 +1407,7 @@
         ),
         'SMC_FVG',
         `${fvg.type} FVG`,
-                'ZONE',
+              'ZONE',
         fvg.type,
         status,
         {
@@ -1814,4 +1814,4 @@
     `TensoFX SMC Engine v${VERSION} initialised.`,
     registration
   );
-})();     
+})();       
