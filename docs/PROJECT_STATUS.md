@@ -19,7 +19,7 @@ TensoFx is a mobile-first Forex Trading Intelligence and Autonomous Trading Syst
 Its purpose is to:
 
 - Receive and validate broker market data.
-- Analyse market structure and conditions.
+- Analyse market structure and market conditions.
 - Evaluate independent trading methodologies.
 - Identify and explain potential trading opportunities.
 - Display relevant chart evidence.
@@ -37,13 +37,13 @@ The initial instrument is EURUSD, with five supported timeframes:
 
 **Core principle:** TensoFx must never force BUY or SELL. WAIT is a valid decision whenever evidence, freshness, confirmation or risk conditions are insufficient.
 
-A detected concept is not automatically a qualified setup. A qualified setup is not automatically an entry.
+A detected concept is not automatically a qualified setup. A qualified setup is not automatically a confirmed entry.
 
 No real-money execution is authorised.
 
 ---
 
-## 2. Infrastructure and Development Rules
+## 2. Infrastructure and Development Environment
 
 ### Infrastructure
 
@@ -55,7 +55,9 @@ No real-money execution is authorised.
 - Market-data source: MT5 Expert Advisor
 - Broker: TemplerFX
 
-Netlify Agent Runner credits are exhausted. Development must not depend on paid agent credits. GitHub and Cloudflare remain the preferred low-cost route.
+Netlify Agent Runner credits are exhausted. Development must not depend on paid agent credits.
+
+GitHub and Cloudflare remain the preferred low-cost development and hosting route.
 
 ### Cloudflare bindings
 
@@ -63,20 +65,17 @@ Netlify Agent Runner credits are exhausted. Development must not depend on paid 
 - `MARKET_DB`: market candles and latest prices.
 - `MARKET_DATA`: market-data storage/cache.
 
-Existing databases and user records must be preserved.
+Existing databases, authentication and user records must be preserved.
 
-### Collaboration rules
+### User's PC
 
-- GitHub `main` is the source of truth.
-- The user manually edits and commits files.
-- Always fetch the latest complete file before preparing a replacement.
-- Provide complete-file replacements, not isolated patches.
-- Work on one file at a time.
-- Verify a file on GitHub `main` after the user confirms the commit.
-- Never claim a deployment, compilation or runtime test without evidence.
-- Distinguish source-verified changes from user-reported runtime results.
+- Windows 10, 64-bit.
+- Intel Core i5-2450M, 2.50 GHz.
+- 4 GB RAM.
+- Intel HD Graphics 3000.
+- Traditional HDD.
 
-The user primarily works from a mobile device and is not a programmer. Instructions must remain suitable for the GitHub web editor.
+Development should remain lightweight. Python is not a mandatory dependency for the initial system or MT5 bridge.
 
 ---
 
@@ -106,7 +105,9 @@ The existing MT5 Bridge is read-only. It must not be converted into an order-exe
 - Existing positions must remain manageable during new-entry lockouts.
 - AI must never bypass deterministic risk controls.
 
-The agreed risk rules include a lockout after three consecutive losses, plus a separate daily loss limit. See `docs/PAPER_TRADING_RISK_RULES.md`.
+The agreed risk rules include a lockout after three consecutive losses and a separate daily loss limit.
+
+See `docs/PAPER_TRADING_RISK_RULES.md`.
 
 ---
 
@@ -128,7 +129,32 @@ The system must distinguish:
 - A disconnected MT5 terminal.
 - A closed Forex market.
 
-A recent heartbeat does not prove that the market tick itself is fresh.
+A recent Worker heartbeat does not prove that the underlying market tick is fresh.
+
+### MT5 Bridge
+
+The current bridge is read-only market-data infrastructure.
+
+Its responsibilities include:
+
+- Retrieving broker candles.
+- Historical backfill.
+- Uploading missing historical candles.
+- Sending live market updates.
+- Supporting the five configured timeframes.
+
+It does not execute orders.
+
+Historical backfill was inspected at source level:
+
+- The bridge retrieves the most recent configured history window for each timeframe.
+- It compares broker candle timestamps against stored candle timestamps.
+- Missing candles are uploaded in batches.
+- The Worker uses a uniqueness key based on symbol, timeframe and bar time.
+- Existing candles at the same key are updated through UPSERT behaviour rather than inserted as duplicate rows.
+- Historical uploads use a separate endpoint and do not update the latest live bid/ask snapshot.
+
+These findings are source-verified, not proof that every possible broker or database failure scenario has been runtime-tested.
 
 ---
 
@@ -178,7 +204,7 @@ Implemented safeguards include:
 - Market-open eligibility.
 - Strategy execution restrictions when data is stale or unavailable.
 
-The current freshness requirements include:
+Current freshness requirements include:
 
 - Live tick age: maximum 300 seconds.
 - Worker receipt age: maximum 180 seconds.
@@ -334,8 +360,6 @@ Do not record this test as passed.
 
 **Status: PENDING — WEEKEND REQUIRED**
 
-This test will be conducted when the Forex market is closed over the weekend.
-
 Expected behaviour:
 
 - MT5 may remain connected.
@@ -347,11 +371,29 @@ Expected behaviour:
 
 A connected MT5 terminal and a closed market are not the same condition as an MT5 disconnection.
 
+### Test E — Stale broker tick with continuing Worker heartbeat
+
+**Status: DEFERRED — RUNTIME UNVERIFIED**
+
+Source inspection of `mt5/TensoFxBridge.mq5` v3.10 confirmed that:
+
+- The bridge uses a timer.
+- The timer sends the latest available broker tick.
+- The request can receive a new Worker timestamp even when the underlying tick time has not advanced.
+
+This creates a possible condition in which the Worker heartbeat appears recent while the broker tick remains stale.
+
+No runtime test has verified this exact scenario.
+
+A proposed manual test was abandoned because it risked disrupting the saved MT5 account setup. The user correctly prioritised preserving the working configuration.
+
+Do not delete the MT5 account, change account settings or modify the working bridge simply to force this test.
+
+This concern remains documented and unverified.
+
 ---
 
-## 7. Current Phase 3 Testing Progress
-
-Phase 3 is the end-to-end freshness and recovery verification stage.
+## 7. Phase 3 Testing Progress
 
 | Test | Current status |
 |---|---|
@@ -360,13 +402,15 @@ Phase 3 is the end-to-end freshness and recovery verification stage.
 | Historical candle retention | PASSED in disconnect test |
 | Browser offline and recovery | POSTPONED |
 | Market-closed behaviour | PENDING |
-| Stale tick while Worker heartbeat continues | PENDING |
+| Stale tick with continuing Worker heartbeat | DEFERRED — runtime unverified |
 | Candle API failure handling | PENDING |
 | Invalid or unknown timestamps | PENDING |
 
-Phase 3 is not yet complete.
+Phase 3 is not yet fully complete.
 
-A test must be recorded only after its actual outcome is observed.
+Outstanding runtime tests should be performed when practical and safe. They must not unnecessarily block unrelated development.
+
+A test must only be recorded as passed after its actual outcome has been observed.
 
 ---
 
@@ -410,11 +454,21 @@ Future work must include:
 - Strategy-specific historical evidence.
 - Cross-timeframe context.
 
-Historical evidence must retain its source timeframe, detection timestamp, candle references, price boundaries, lifecycle and invalidation information.
+Historical evidence must retain:
+
+- Source timeframe.
+- Detection timestamp.
+- Source candle references.
+- Price boundaries.
+- Lifecycle.
+- Mitigation state.
+- Invalidation information.
+- Relationship to current price.
+- Relationship to qualified setups where applicable.
 
 A historical observation is not automatically a current setup.
 
-The approved default multi-timeframe model is:
+### Approved default multi-timeframe model
 
 - D1 — major context.
 - H4 — primary context.
@@ -422,7 +476,9 @@ The approved default multi-timeframe model is:
 - M15 — entry confirmation.
 - M5 — optional refinement.
 
-Strategy-specific exceptions may be defined.
+Strategy-specific timeframe exceptions may be defined.
+
+All strategies must use a shared analytical foundation rather than independently creating incompatible historical-data systems.
 
 ---
 
@@ -439,33 +495,35 @@ The approved interface contains six tabs:
 
 All tabs must display views of one shared analysis snapshot.
 
-Switching tabs must not rerun or change the underlying trading decision.
+Switching tabs must not rerun analysis or change the underlying trading decision.
 
 Strategy Explorer pages must be generated from registered strategy modules.
 
 The chart uses one Intelligent Setup-Focused Display. A separate Advanced Analysis display mode must not be reintroduced.
 
-See `docs/ANALYST_INTERFACE_SPEC.md` and `docs/CHART_ANNOTATION_CONTRACT.md`.
+See:
+
+- `docs/ANALYST_INTERFACE_SPEC.md`
+- `docs/CHART_ANNOTATION_CONTRACT.md`
 
 ---
 
-## 11. Current Development Priorities
+## 11. Development Roadmap
 
-### Priority 1 — Continue Phase 3 testing
+### Priority 1 — Safe, practical runtime verification
 
-Perform the remaining tests one at a time:
+Remaining tests:
 
-1. Test stale ticks while the Worker heartbeat continues.
-2. Test candle API failure handling.
-3. Test invalid or unknown timestamps.
-4. Test market-closed behaviour during the weekend.
-5. Perform browser offline/recovery testing when an independent connection is available.
+1. Candle API failure handling.
+2. Invalid or unknown timestamp handling.
+3. Market-closed behaviour during the weekend.
+4. Browser offline/recovery testing when an independent connection is available.
 
-Do not make code changes merely to obtain a passing test.
+The stale-tick/continuing-Worker-heartbeat scenario remains deferred.
 
-If a test exposes a defect, investigate the exact event path before changing code.
+These tests should be completed when safe and practical. They do not block unrelated implementation.
 
-### Priority 2 — Complete market-data integrity audit
+### Priority 2 — Market-data integrity audit
 
 Verify:
 
@@ -479,7 +537,7 @@ Verify:
 
 A candle count alone does not prove historical completeness.
 
-### Priority 3 — Validate SMC methodology
+### Priority 3 — SMC methodology validation
 
 Use historical EURUSD examples to assess:
 
@@ -492,13 +550,32 @@ Use historical EURUSD examples to assess:
 - Setup lifecycle.
 - Primary and supporting evidence associations.
 
-### Priority 4 — Historical and multi-timeframe intelligence
+### Priority 4 — Historical and Multi-Timeframe Intelligence Foundation
 
-Develop durable historical evidence and the shared multi-timeframe analysis snapshot.
+This is the next major development deliverable.
+
+Develop:
+
+- Shared D1, H4, H1, M15 and M5 analysis snapshot.
+- Durable historical evidence.
+- Source candle references.
+- Evidence identity and lifecycle.
+- Timeframe alignment.
+- Historical relevance.
+- Safe handling of incomplete and stale data.
+
+Audit the existing architecture before changing code.
 
 ### Priority 5 — Independent strategy development
 
-Develop ICT, CRT, Trendline, Candlestick, Volume/Volatility and Session/News as independent modules.
+Develop:
+
+- ICT.
+- CRT.
+- Trendline.
+- Candlestick.
+- Volume and Volatility.
+- Session and News.
 
 Use the supplied reference documents as the primary methodology sources.
 
@@ -517,29 +594,51 @@ The evaluator must distinguish:
 
 It must preserve multiple independently qualified opportunities and return WAIT when entry conditions are insufficient.
 
-### Priority 7 — Shared risk and Paper execution
+### Priority 7 — Six-tab Analyst interface
 
-Complete the shared risk layer and automated Paper lifecycle before developing DEMO execution.
+Implement the approved interface over one shared analysis snapshot.
 
-### Priority 8 — MT5 DEMO execution
+Tab switching must not rerun analysis or alter the decision.
 
-Develop a separate MQL5 execution EA only after analytical and Paper validation.
+### Priority 8 — Shared risk and Paper execution
 
-DEMO must have account verification, order reconciliation, duplicate prevention, protective-order management, recovery and emergency disable.
+Complete the shared risk layer and automated Paper lifecycle.
+
+Include:
+
+- Consecutive-loss lockout.
+- Daily loss protection.
+- Persistent trade lifecycle.
+- Duplicate prevention.
+- Position management.
+- Performance reporting.
 
 ### Priority 9 — Performance evaluation
 
-Evaluate sustained Paper and DEMO performance, drawdown, expectancy, execution quality and risk compliance.
+Evaluate sustained Paper performance, drawdown, expectancy, execution quality and risk compliance.
+
+### Priority 10 — MT5 DEMO execution
+
+Develop a separate MQL5 execution EA only after analytical and Paper validation.
+
+DEMO must have:
+
+- Account verification.
+- Order reconciliation.
+- Duplicate prevention.
+- Protective-order management.
+- Recovery handling.
+- Emergency disable.
 
 LIVE remains outside the current scope.
 
 ---
 
-## 12. Latest Verified GitHub Source Inventory
+## 12. Latest Recorded GitHub Source Inventory
 
-The following SHA values were fetched from GitHub `main` during the 17 December 2026 status review.
+The following SHA values were fetched from GitHub `main` during the 17 December 2026 review.
 
-| File | Current `main` blob SHA |
+| File | Recorded `main` blob SHA |
 |---|---|
 | `assets/core/app.js` | `c6f3b5fad27e7636247478dc868ca7ab8a6b73d0` |
 | `assets/core/chart-engine.js` | `1398c84fb647dd7b23bd9c9d92c577efb2d88e3c` |
@@ -548,15 +647,15 @@ The following SHA values were fetched from GitHub `main` during the 17 December 
 | `assets/engines/analysis-engine.js` | `132a80a723375ff1d114384c2195a1a1a8a88f90` |
 | `assets/strategies/smc.js` | `59a50a7cb0174c07f7bce0a6ebc2fca6e71a9283` |
 
-These are source references. They do not independently prove that every integration has passed runtime testing.
+These are historical source references, not proof that every integration has passed runtime testing.
 
 Always fetch the latest version again before preparing a replacement.
 
 ---
 
-## 13. Important Reference Documents
+## 13. Important Project and Trading Reference Documents
 
-The project uses these documents:
+Project documents:
 
 - `docs/BUILD_PLAN.md` — detailed implementation plan.
 - `docs/ANALYST_INTERFACE_SPEC.md` — approved Analyst interface.
@@ -570,7 +669,9 @@ Foundational trading references supplied by the user:
 3. `Trendline strategy.pdf`
 4. `the-candlestick-trading-bible-(KohanFx.com).pdf`
 
-Use the relevant source when specifying its strategy. Preserve its terminology and stated rules. Identify unresolved gaps rather than silently inventing rules.
+Use the relevant source when specifying its strategy.
+
+Preserve its terminology and stated rules. Identify unresolved gaps rather than silently inventing rules or replacing the methodology with generic trading knowledge.
 
 ---
 
@@ -595,6 +696,7 @@ Use the relevant source when specifying its strategy. Preserve its terminology a
 - Never resend an uncertain order without reconciling its execution state.
 - Keep EURUSD as the initial instrument until the workflow is sufficiently validated.
 - Prefer lightweight, zero-budget solutions wherever practical.
+- Preserve working functionality unless a verified defect requires a change.
 
 ---
 
@@ -603,7 +705,7 @@ Use the relevant source when specifying its strategy. Preserve its terminology a
 ### Accomplished
 
 - Cloudflare Worker infrastructure established.
-- Separated authentication and market-data storage.
+- Authentication and market-data storage separated.
 - MT5 read-only market-data bridge operational.
 - Historical and live market-data paths established.
 - EURUSD chart and five timeframes operational in user-reported tests.
@@ -616,46 +718,236 @@ Use the relevant source when specifying its strategy. Preserve its terminology a
 - Annotation retention and recovery handling implemented.
 - MT5 disconnection test passed.
 - MT5 recovery test passed.
+- Historical backfill implementation inspected.
+- Worker historical persistence and UPSERT behaviour inspected.
+- Historical upload separation from live bid/ask confirmed at source level.
 - WAIT correctly retained when evidence was insufficient.
 
 ### Currently being verified
 
-- Complete freshness and recovery event paths.
-- Stale ticks while Worker heartbeat continues.
 - Candle API failure handling.
 - Unknown timestamp handling.
 - Market-closed behaviour.
-- Browser offline/recovery behaviour.
+- Browser offline/recovery behaviour when a second independent connection is available.
+- Full historical candle continuity and OHLC integrity.
+- Complete SMC methodology validation.
+
+### Deferred or unverified
+
+- Runtime test for stale broker tick while Worker heartbeat continues.
+- Browser offline/recovery test.
 
 ### Not yet implemented or completed
 
-- Full historical market-data integrity audit.
-- Complete SMC methodology validation.
-- Durable historical zone lifecycle.
+- Durable historical zone/evidence lifecycle.
 - Shared multi-timeframe analysis snapshot.
+- Complete SMC methodology validation.
 - ICT strategy.
 - CRT strategy.
 - Trendline strategy.
 - Candlestick strategy.
 - Volume and Volatility strategy.
 - Session and News module.
+- Common setup contract.
 - Central opportunity evaluator.
 - Six-tab Analyst interface.
-- Complete automated Paper lifecycle and performance reporting.
+- Complete automated Paper lifecycle.
+- Paper performance reporting and forward testing.
 - MT5 DEMO execution adapter.
 - DEMO forward testing.
 - Future LIVE evaluation.
 
 ### Immediate next checkpoint
 
-Continue Phase 3 testing.
+Begin the Historical and Multi-Timeframe Intelligence Foundation.
 
-The next practical test while the market is open is **stale tick with a continuing Worker heartbeat**.
+The first action is a source audit of the existing architecture. Do not begin with a code replacement.
 
-The market-closed test must wait until the weekend. Browser offline testing remains postponed until an independent internet connection is available.
-
-Do not begin a new strategy implementation before the existing freshness and market-data foundations have been sufficiently verified.
+Outstanding runtime tests should continue when safe and practical without unnecessarily delaying this work.
 
 ---
 
-**Final architectural principle:** TensoFx must identify what verified market data actually supports, allow each methodology to validate its own opportunity, preserve and explain the evidence, distinguish fresh from stale information and enforce deterministic risk controls. Reliability, traceability and capital protection take priority over trading frequency.
+## 16. Mandatory Working Agreement — Development Workflow
+
+This agreement governs how the assistant and user work together on TensoFx V3.
+
+It must be preserved in future project status updates and handovers.
+
+### 16.1 GitHub permissions
+
+GitHub access for the assistant is strictly READ-ONLY.
+
+The assistant may:
+
+- Fetch files from GitHub.
+- Inspect repository structure.
+- Read commits and source history.
+- Review code.
+- Compare versions.
+- Verify user-committed changes on `main`.
+
+The assistant must NEVER:
+
+- Create or update GitHub files.
+- Delete repository files.
+- Commit changes.
+- Push changes.
+- Create branches or pull requests.
+- Update Git references.
+- Perform any other repository write operation.
+
+**The user alone controls repository edits and commits.**
+
+### 16.2 Standard file replacement workflow
+
+Every code change must follow this exact sequence:
+
+**Step 1 — Inspect**
+
+The assistant fetches and reads the latest complete file from GitHub `main`.
+
+The assistant checks relevant dependencies and integration points before proposing a replacement.
+
+**Step 2 — Prepare**
+
+The assistant provides the complete replacement code directly in the chat.
+
+Do not provide a download as a substitute for the requested copy-ready code.
+
+Do not provide isolated patches when a complete-file replacement is required.
+
+**Step 3 — Identify the destination**
+
+The assistant provides the exact repository file path in a copy-ready code block.
+
+**Step 4 — Provide commit message**
+
+The assistant provides a separate, ready-to-copy Git commit message.
+
+**Step 5 — User applies the change**
+
+The user opens the file in GitHub, selects the existing contents, pastes the complete replacement, saves and commits.
+
+**Step 6 — User confirms**
+
+The user tells the assistant `Done` after committing.
+
+**Step 7 — Verify**
+
+The assistant fetches the file again from GitHub `main`.
+
+The assistant verifies:
+
+- The file exists.
+- The new content is present.
+- The expected version or changes are present.
+- The committed source matches the intended replacement.
+
+**Step 8 — Continue**
+
+Only after verification do we proceed to the next file.
+
+Do not move to another file while the current file is awaiting user commitment or verification.
+
+### 16.3 One-file-at-a-time rule
+
+- Work on one file at a time.
+- Provide complete replacement files.
+- Never silently omit sections from a replacement.
+- Never assume the user has committed a change.
+- Never prepare the next replacement before the current one is verified.
+- If the file has changed since the last inspection, fetch the latest version and reconcile the differences first.
+
+### 16.4 Testing and verification discipline
+
+Always distinguish:
+
+- Source inspection.
+- Source-level verification.
+- User-reported runtime testing.
+- Independently reproduced runtime testing.
+- Deployment verification.
+
+Never claim that code compiled, deployed or passed runtime testing without evidence.
+
+Do not introduce risky manual tests that could destroy or disrupt an existing working setup.
+
+### 16.5 Communication and instructions
+
+The user is not a professional programmer and often works from a mobile device.
+
+Therefore:
+
+- Explain what file to open.
+- Give the exact file path.
+- Give complete copy-ready code.
+- Keep commit messages separately copyable.
+- Explain what the change accomplishes.
+- Explain what to verify after committing.
+- Avoid unnecessary technical detours.
+- Do not ask the user to repeat project details already recorded here.
+
+When a file is long, split it into clearly labelled consecutive parts. Ensure that the parts can be pasted together without missing or duplicated content.
+
+### 16.6 Preserve the existing system
+
+Before changing working components:
+
+- Inspect their current implementation.
+- Understand their dependencies.
+- Identify possible side effects.
+- Preserve existing working functionality.
+- Avoid unnecessary database migrations.
+- Avoid unnecessary MT5 Bridge changes.
+- Avoid changes that consume paid services or credits without approval.
+
+Prefer the smallest safe implementation that advances the approved architecture.
+
+---
+
+## 17. New-Chat Continuation Instructions
+
+When starting a new TensoFx project chat:
+
+1. Read `docs/PROJECT_STATUS.md` from GitHub `main`.
+2. Read `docs/BUILD_PLAN.md`.
+3. Read any additional project contract relevant to the immediate task.
+4. Respect the Mandatory Working Agreement in Section 16.
+5. Review the recorded accomplishments and outstanding work.
+6. Continue from the latest verified checkpoint.
+
+Do not restart the project, repeat completed work or assume that a previously prepared replacement was committed.
+
+### Immediate task for the next development session
+
+Begin the Historical and Multi-Timeframe Intelligence source audit.
+
+Inspect the latest versions of:
+
+- `assets/engines/analysis-engine.js`
+- `assets/engines/market-context-engine.js`
+- `assets/strategies/smc.js`
+- `assets/core/analysis-controller.js`
+- `assets/core/chart-engine.js`
+- `assets/core/chart-annotation-display.js`
+- `worker.js`
+- `docs/CHART_ANNOTATION_CONTRACT.md`
+- `docs/ANALYST_INTERFACE_SPEC.md`
+
+Also inspect the existing database schema and candle retrieval/persistence paths before proposing any durable historical storage changes.
+
+The audit must establish:
+
+- What candle and timeframe data is already available to the analysis engine?
+- How are analysis snapshots and module outputs represented?
+- What evidence and annotation metadata already exist?
+- Which historical concepts are currently retained only in memory?
+- What can be reused without breaking SMC or the chart?
+- Does durable historical evidence require a database change, or can the existing market candle store support the first stage?
+- What is the smallest safe first implementation?
+
+Do not propose a code replacement until the audit is complete.
+
+---
+
+**Final architectural principle:** TensoFx must identify what verified market data actually supports, allow each methodology to validate its own opportunity, preserve and explain evidence, distinguish fresh from stale information, and enforce deterministic risk controls. One shared intelligence and risk engine must serve separate Paper and DEMO execution adapters. Reliability, traceability and capital protection take priority over trading frequency.
