@@ -1091,18 +1091,45 @@ export default {
             MAX_CANDLE_RETRIEVAL
           );
 
-          try {
-            const result = await env.MARKET_DB.prepare(`
-              SELECT
-                bar_time, open, high, low, close,
-                tick_volume, spread, real_volume, updated_at
-              FROM market_candles
-              WHERE symbol = ?
-                AND timeframe = ?
-              ORDER BY bar_time DESC
-              LIMIT ?
-            `).bind(symbol, timeframe, limit).all();
+          const beforeParam = url.searchParams.get("before");
+          const before = beforeParam === null
+            ? null
+            : Number(beforeParam);
 
+          if (
+            before !== null &&
+            (!Number.isSafeInteger(before) || before <= 0)
+          ) {
+            return json({
+              error: "Invalid candle history timestamp"
+            }, 400);
+          }
+
+          try {
+            const statement = before === null
+              ? env.MARKET_DB.prepare(`
+                  SELECT
+                    bar_time, open, high, low, close,
+                    tick_volume, spread, real_volume, updated_at
+                  FROM market_candles
+                  WHERE symbol = ?
+                    AND timeframe = ?
+                  ORDER BY bar_time DESC
+                  LIMIT ?
+                `).bind(symbol, timeframe, limit + 1)
+              : env.MARKET_DB.prepare(`
+                  SELECT
+                    bar_time, open, high, low, close,
+                    tick_volume, spread, real_volume, updated_at
+                  FROM market_candles
+                  WHERE symbol = ?
+                    AND timeframe = ?
+                    AND bar_time < ?
+                  ORDER BY bar_time DESC
+                  LIMIT ?
+                `).bind(symbol, timeframe, before, limit + 1);
+
+            const result = await statement.all();
             const rows = result.results || [];
 
             if (rows.length === 0) {
@@ -1111,8 +1138,18 @@ export default {
                 symbol,
                 timeframe,
                 bars: [],
+                count: 0,
+                has_more: false,
+                oldest_time: null,
+                newest_time: null,
                 message: "No candle data received for this series"
               });
+            }
+
+            const hasMore = rows.length > limit;
+
+            if (hasMore) {
+              rows.pop();
             }
 
             const receivedAt = rows[0].updated_at;
@@ -1134,6 +1171,9 @@ export default {
               timeframe,
               count: bars.length,
               received_at: receivedAt,
+              has_more: hasMore,
+              oldest_time: bars[0].time,
+              newest_time: bars[bars.length - 1].time,
               bars
             });
           } catch (error) {
