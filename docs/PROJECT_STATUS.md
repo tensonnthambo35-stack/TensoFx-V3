@@ -1566,3 +1566,290 @@ A feature is completed only when the required implementation and verification ev
 The assistant must read the latest version of this document from GitHub `main` at the start of a new TensoFx development session.
 
 **End of Project Status and Development Handover.**
+---
+
+# ADDITIONAL ARCHITECTURAL DIRECTION: HYBRID LEARNING AND PERFORMANCE INTELLIGENCE
+
+**Status:** Approved for future architecture and development planning  
+**Implementation status:** Not yet implemented  
+**Priority:** Long-term intelligence capability
+
+## 1. Vision
+
+TensoFx is intended to evolve into a Hybrid Forex Trading Intelligence System capable of evaluating its own analytical performance, learning from historical market behaviour and trade outcomes, identifying recurring weaknesses, and recommending evidence-based improvements.
+
+The objective is to move beyond a system that only analyses the market using predefined rules. TensoFx should progressively develop the ability to evaluate how well its analytical methods perform under different market conditions.
+
+The learning system must complement the existing technical analysis engines rather than replace them.
+
+## 2. Learning and Performance Intelligence Engine
+
+A dedicated Learning and Performance Intelligence Engine will be introduced as a future architectural component.
+
+Its responsibilities will include:
+
+- **Performance memory:** Record historical analyses, detected setups, supporting and conflicting evidence, decisions, market conditions and eventual outcomes.
+- **Mistake identification:** Identify recurring analytical weaknesses, including false breakouts, premature entries, poor market-context interpretation and unreliable setup conditions.
+- **Strategy performance evaluation:** Compare the historical performance of individual strategies under different market conditions.
+- **Market behaviour analysis:** Identify recurring relationships between price behaviour, market structure, volatility, sessions and setup outcomes.
+- **Improvement recommendations:** Propose adjustments to analytical rules when sufficient evidence supports them.
+- **Continuous evaluation:** Monitor whether proposed improvements produce measurable and repeatable performance gains.
+
+## 3. Controlled Learning Process
+
+TensoFx must not automatically rewrite its trading rules after individual winning or losing trades.
+
+The learning process will follow a controlled validation cycle:
+
+1. Record an analytical decision and its supporting evidence.
+2. Observe and record the eventual market outcome.
+3. Evaluate whether the result reflects an analytical error, execution problem, unsuitable market conditions or an acceptable losing outcome.
+4. Identify recurring patterns across multiple observations.
+5. Generate a proposed analytical improvement.
+6. Test the proposed improvement against historical market data.
+7. Validate it using data not used during the initial evaluation.
+8. Compare its performance against the existing analytical version.
+9. Approve an improvement only when it demonstrates sufficient measurable benefit.
+
+All proposed changes must remain traceable and reversible.
+
+## 4. Hybrid Technology Architecture
+
+The learning system will initially be developed using the existing zero-budget Cloudflare architecture.
+
+**Initial implementation — JavaScript and Cloudflare**
+
+- Cloudflare Workers for learning and evaluation logic.
+- Cloudflare D1 for storing learning records, analytical history and performance statistics.
+- Existing MARKET_DB for historical market data and backtesting evidence.
+- JavaScript-based statistical evaluation and controlled improvement recommendations.
+
+**Future expansion — Python and Machine Learning**
+
+Python may be introduced when sufficient reliable historical and performance data is available.
+
+Its potential responsibilities include:
+
+- Advanced statistical modelling.
+- Machine-learning model training.
+- Market-pattern discovery.
+- Probabil
+---
+
+# ADDITIONAL ARCHITECTURAL DIRECTION: HYBRID LEARNING AND PERFORMANCE INTELLIGENCE
+
+**Status:** Approved architectural direction  
+**Implementation status:** Not yet implemented  
+**Priority:** Long-term intelligence capability
+
+## 1. Vision
+
+TensoFx is intended to evolve into a Hybrid Forex Trading Intelligence System capable of evaluating its own analytical performance, learning from historical market behaviour and trade outcomes, identifying recurring weaknesses, and recommending evidence-based improvements.
+
+The objective is to move beyond a system that only analyses the market using predefined rules. TensoFx should progressively develop the ability to evaluate how well its analytical methods perform under different market conditions.
+
+The learning system must complement the existing technical analysis engines rather than replace them.
+
+## 2. Learning and Performance Intelligence Engine
+
+A dedicated Learning and Performance Intelligence Engine will be introduced as a future architectural component.
+
+Its responsibilities will include:
+
+- **Performance memory:** Record historical analyses, detected setups, supporting and conflicting evidence, decisions, market conditions and eventual outcomes.
+- **Mistake identification:** Identify recurring analytical weaknesses, including false breakouts, premature entries, poor market-context interpretation and unreliable setup conditions.
+- **Strategy performance evaluation:** Compare the historical performance of individual strategies under different market conditions.
+- **Market behaviour analysis:** Identify recurring relationships between price behaviour, market structure, volatility, sessions and setup outcomes.
+- **Improvement recommendations:** Propose adjustments to analytical rules when sufficient evidence supports them.
+- **Continuous evaluation:** Monitor whether proposed improvements produce measurable and repeatable performance gains.
+
+## 3. Controlled Learning Process
+
+TensoFx must not automatically rewrite its trading rules after individual winning or losing trades.
+
+The learning process will follow a controlled validation cycle:
+
+1. Record an analytical decision and its supporting evidence.
+2. Observe and record the eventual market outcome.
+3. Evaluate whether the result reflects an analytical error, execution problem, unsuitable market conditions or an acceptable losing outcome.
+4. Identify recurring patterns across multiple observations.
+5. Generate a proposed analytical improvement.
+6. Test the proposed improvement against historical market data.
+7. Validate it using data not used during the initial evaluation.
+8. Compare its performance against the existing analytical version.
+9. Approve an improvement only when it demonstrates sufficient measurable benefit.
+
+All proposed changes must remain traceable and reversible.
+
+## 4. Hybrid Technology Architecture
+
+The learning system will initially be developed using the existing zero-budget Cloudflare architecture.
+
+### 4.1 Initial implementation — JavaScript and Cloudflare
+
+- Cloudflare Workers for learning and evaluation logic.
+- Cloudflare D1 for storing learning records, analytical history and performance statistics.
+- Existing MARKET_DB for historical market data and backtesting evidence.
+- JavaScript-based statistical evaluation and controlled improvement recommendations.
+
+### 4.2 Future expansion — Python and Machine Learning
+
+Python may be introduced when sufficient reliable historical and performance data is available.
+
+Its potential responsibilities include:
+
+- Advanced statistical modelling.
+- Machine-learning model training.
+- Market-pattern discovery.
+- Probability estimation for qualified trading setups.
+- Identification of relationships between market conditions and strategy performance.
+- Model testing, comparison and optimisation.
+- Development of predictive models that complement the existing rule-based analysis engines.
+
+Python will initially serve as an optional research, experimentation and model-training component. It does not have to run continuously inside the Cloudflare Worker.
+
+Where practical, trained models may be exported and integrated into the operational system through an appropriate lightweight inference mechanism.
+
+The introduction of Python must not force an unnecessary migration or reconstruction of the existing Cloudflare architecture.
+
+## 5. Hybrid Intelligence Model
+
+TensoFx will combine three complementary intelligence approaches:
+
+**A. Rule-Based Intelligence**
+
+The existing technical analysis and strategy engines will identify market evidence using explicit, inspectable methodology rules.
+
+**B. Statistical Intelligence**
+
+The learning engine will evaluate historical performance, recurring patterns, probabilities and relationships between market conditions and trading outcomes.
+
+**C. Machine Learning Intelligence**
+
+Future machine-learning models may discover more complex relationships in historical data and provide additional predictive insights.
+
+These approaches must work together without allowing statistical or machine-learning outputs to silently override validated technical evidence.
+
+Every analytical contribution must remain distinguishable and explainable.
+
+## 6. Learning Data and Performance Records
+
+The future learning architecture should preserve sufficient information to reproduce and evaluate previous analytical decisions.
+
+Relevant records should include:
+
+- Symbol and timeframe.
+- Analysis timestamp and data freshness.
+- Market session and relevant market conditions.
+- Strategy and analytical engine versions.
+- Detected evidence and setup classification.
+- Supporting, conflicting and opposing evidence.
+- Entry, stop-loss and take-profit proposals, where available.
+- Final analytical decision, including WAIT.
+- Subsequent market movement and setup outcome.
+- Risk and execution information where available.
+- Evaluation result and identified weaknesses.
+- Any proposed or approved analytical improvement.
+
+The system must distinguish between a theoretical setup outcome and an actual executed trade outcome. Missing execution data must never be treated as proof that a trade was executed.
+
+Learning records should retain their timestamps, source information and version references to support reliable historical evaluation.
+
+## 7. Learning Governance and Safety
+
+The learning engine must operate under strict safeguards:
+
+1. Learning begins in observation mode.
+2. No automatic changes to live strategy rules.
+3. No automatic modification of BUY, SELL or WAIT decision thresholds.
+4. No automatic authorisation of real-money trading.
+5. Proposed improvements must be tested before approval.
+6. Previous analytical versions must remain recoverable.
+7. Model predictions must include appropriate uncertainty and supporting information.
+8. Insufficient data must result in an insufficient-evidence status rather than an invented conclusion.
+9. Performance must be evaluated across different market conditions to reduce overfitting.
+10. Changes must be logged and traceable.
+
+A losing trade does not automatically mean the analysis was incorrect. Likewise, a winning trade does not automatically prove that the analysis was correct.
+
+The learning engine must distinguish analytical quality from trade outcome.
+
+## 8. Integration with the Central Analysis Engine
+
+The Learning and Performance Intelligence Engine must remain a supporting intelligence component.
+
+Its future integration should allow it to:
+
+- Receive completed analytical records from the central analysis system.
+- Evaluate individual strategy performance independently.
+- Identify strengths and weaknesses in different market environments.
+- Supply historical performance context to the central evaluator.
+- Recommend improvements without independently issuing live trading instructions.
+- Preserve the independence of individual strategy engines.
+- Avoid double-counting evidence or treating multiple correlated indicators as independent confirmation.
+
+The central evaluator will retain responsibility for combining current market evidence, assessing analytical quality and determining whether conditions justify BUY, SELL or WAIT.
+
+## 9. Development Roadmap
+
+Implementation will be progressive.
+
+**Stage 1 — Learning Foundation**
+
+- Design the learning data structure.
+- Record analytical decisions and their outcomes.
+- Build performance memory.
+- Establish strategy-level performance tracking.
+- Introduce observation-only learning.
+
+**Stage 2 — Statistical Intelligence**
+
+- Identify recurring analytical weaknesses.
+- Evaluate performance under different market conditions.
+- Calculate meaningful performance statistics.
+- Generate evidence-based improvement recommendations.
+- Introduce historical validation and out-of-sample testing.
+
+**Stage 3 — Machine Learning Integration**
+
+- Evaluate whether sufficient reliable data exists for machine learning.
+- Introduce Python-based model experimentation and training where justified.
+- Compare machine-learning outputs against the existing rule-based and statistical systems.
+- Evaluate predictive performance on unseen data.
+- Integrate validated model outputs without compromising the existing architecture.
+
+**Stage 4 — Controlled Continuous Improvement**
+
+- Monitor approved model and strategy performance.
+- Detect performance deterioration and changing market behaviour.
+- Recommend reassessment when existing rules become less effective.
+- Maintain version control, validation records and rollback capability.
+- Require approval before changing operational trading logic.
+
+## 10. Zero-Budget and Infrastructure Requirements
+
+The initial learning foundation must remain compatible with the existing Cloudflare zero-budget approach.
+
+Python and external machine-learning infrastructure must not become mandatory dependencies for the initial implementation.
+
+Any future additional infrastructure must be assessed against:
+
+- Operating cost.
+- Available free-tier limits.
+- Data storage requirements.
+- Computational requirements.
+- Model-training frequency.
+- Inference latency.
+- Compatibility with the existing Worker and D1 architecture.
+
+The system should only introduce additional infrastructure when its measurable benefits justify the additional complexity and cost.
+
+## 11. Long-Term Objective
+
+The long-term objective is to develop TensoFx into a continuously evaluated, evidence-driven Hybrid Forex Trading Intelligence System.
+
+It should not simply identify trading opportunities. It should also understand how its analytical methods have performed, recognise where they have been unreliable, evaluate changes and progressively improve the quality of its analysis.
+
+**Core principle: TensoFx must learn from evidence, validate what it learns, and improve only when measurable results justify the change.**
+
+This architectural direction is approved for future planning. It does not indicate that the learning engine, Python integration or machine-learning capabilities have already been implemented.
