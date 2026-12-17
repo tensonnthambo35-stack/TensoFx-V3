@@ -1,8 +1,8 @@
 
 /*
  * TensoFX V4 — Analysis Controller
- * Phase 3: Analyst Data-Interruption Safety
- * Version: 1.3.0
+ * Phase 3: Historical Evidence Persistence
+ * Version: 1.4.0
  *
  * Responsibilities:
  * - Receive candle updates from chart-engine.js.
@@ -10,34 +10,36 @@
  * - Store and publish structured analysis.
  * - Render readable results in the Analyst interface.
  * - Display real candle and Worker receipt ages.
- * - Mark previously generated analysis as interrupted when
- *   its underlying data or connection becomes unavailable.
+ * - Mark analysis as interrupted when its data becomes unavailable.
+ * - Archive verified live SMC annotations through /api/evidence.
  *
  * Safety:
  * - Never invent market data or evidence.
  * - Never manufacture BUY or SELL signals.
  * - WAIT remains the default when evidence is insufficient.
  * - Never describe historical data as live data.
+ * - Only archive analysis that passes all live eligibility checks.
+ * - Historical evidence is not a live confirmation or trade signal.
  * - An interruption never counts as a new analysis.
- * - Recovery requires a new valid candle analysis.
  */
 
 (() => {
   'use strict';
 
   if (window.TensoFxAnalysisController) {
-    console.warn(
-      'TensoFx Analysis Controller is already loaded.'
-    );
+    console.warn('TensoFx Analysis Controller is already loaded.');
     return;
   }
 
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
 
   let processedUpdates = 0;
   let failedUpdates = 0;
+  let archivedUpdates = 0;
+  let archiveFailures = 0;
   let latestAnalysis = null;
   let latestInterruption = null;
+  let archiveInProgress = false;
 
   const CONNECTION_STATES = Object.freeze([
     'checking',
@@ -479,6 +481,235 @@
     );
   }
 
+  /*
+   * HISTORICAL EVIDENCE ARCHIVING
+   *
+   * The Worker validates each annotation again.
+   * The controller only sends annotations from a
+   * verified live analysis.
+   */
+
+  function buildSourceCandleReferences(annotation) {
+    const coordinates = annotation.coordinates || {};
+    const references = [];
+
+    const addReference = (time, role) => {
+      if (
+        Number.isSafeInteger(time) &&
+        time > 0
+      ) {
+        references.push({
+          time,
+          role
+        });
+      }
+    };
+
+    addReference(
+      coordinates.start_time,
+      'start_anchor'
+    );
+
+    addReference(
+      coordinates.end_time,
+      'end_anchor'
+    );
+
+    addReference(
+      coordinates.time,
+      'event_anchor'
+    );
+
+    return references;
+  }
+
+  function isArchiveableAnnotation(annotation) {
+    if (
+      !annotation ||
+      typeof annotation !== 'object' ||
+      Array.isArray(annotation)
+    ) {
+      return false;
+    }
+
+    if (
+      typeof annotation.annotation_id !== 'string' ||
+      !annotation.annotation_id.trim() ||
+      typeof annotation.concept_id !== 'string' ||
+      !annotation.concept_id.trim() ||
+      typeof annotation.label !== 'string' ||
+      !annotation.label.trim() ||
+      typeof annotation.symbol !== 'string' ||
+      typeof annotation.timeframe !== 'string' ||
+      typeof annotation.geometry !== 'string' ||
+      typeof annotation.direction !== 'string' ||
+      typeof annotation.status !== 'string' ||
+      !annotation.coordinates ||
+      typeof annotation.coordinates !== 'object' ||
+      Array.isArray(annotation.coordinates)
+    ) {
+      return false;
+    }
+
+    if (
+      !Array.isArray(annotation.strategy_ids) ||
+      !annotation.strategy_ids.some(
+        id =>
+          typeof id === 'string' &&
+          /^[a-z0-9_-]{1,40}$/i.test(id)
+      )
+    ) {
+      return false;
+    }
+
+    return true;
+  }
+
+  function canArchiveAnalysis(result) {
+    if (!result || typeof result !== 'object') {
+      return false;
+    }
+
+    return (
+      result.data?.freshness === 'FRESH' &&
+      result.market?.status === 'OPEN' &&
+      result.live_eligibility?.allowed === true &&
+      latestConnectionState.state === 'live' &&
+      latestConnectionState.marketStatus === 'OPEN' &&
+      latestConnectionState.liveEligible === true
+    );
+  }
+
+  async function archiveFreshAnalysis(result) {
+    if (!canArchiveAnalysis(result)) {
+      return {
+        archived: false,
+        reason: 'Analysis did not pass live-data eligibility checks.'
+      };
+    }
+
+    if (archiveInProgress) {
+      return {
+        archived: false,
+        reason: 'An evidence archive request is already running.'
+      };
+    }
+
+    if (!Array.isArray(result.annotations)) {
+      return {
+        archived: false,
+        reason: 'No annotation collection was supplied.'
+      };
+    }
+
+    const annotations = result.annotations
+      .filter(isArchiveableAnnotation)
+      .map(annotation => ({
+        ...annotation,
+        source_candle_refs:
+          buildSourceCandleReferences(annotation)
+      }));
+
+    if (annotations.length === 0) {
+      return {
+        archived: false,
+        reason: 'No valid annotations were available to archive.'
+      };
+    }
+
+    if (annotations.length > 100) {
+      return {
+        archived: false,
+        reason: 'Annotation count exceeds the Worker limit.'
+      };
+    }
+
+    const sourceTime =
+      result.data?.last_candle_at ||
+      result.generated_at;
+
+    if (
+      typeof sourceTime !== 'string' ||
+      !Number.isFinite(Date.parse(sourceTime))
+    ) {
+      return {
+        archived: false,
+        reason: 'A valid source candle timestamp was not available.'
+      };
+    }
+
+    archiveInProgress = true;
+
+    try {
+      const response = await fetch('/api/evidence', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          source_data_status: 'FRESH',
+          source_time: sourceTime,
+          annotations
+        })
+      });
+
+      let responseBody;
+
+      try {
+        responseBody = await response.json();
+      } catch {
+        responseBody = null;
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          responseBody?.error ||
+          `Evidence archive request failed (${response.status}).`
+        );
+      }
+
+      archivedUpdates += 1;
+
+      window.dispatchEvent(
+        new CustomEvent('tensofx:evidence-archived', {
+          detail: responseBody
+        })
+      );
+
+      console.info(
+        '[TensoFx Evidence Archive]',
+        'Historical evidence saved.',
+        responseBody
+      );
+
+      return {
+        archived: true,
+        result: responseBody
+      };
+
+    } catch (error) {
+      archiveFailures += 1;
+
+      publishError(
+        'EVIDENCE_ARCHIVE_FAILED',
+        error.message || 'Historical evidence could not be saved.',
+        {
+          symbol: result.symbol,
+          timeframe: result.timeframe
+        }
+      );
+
+      return {
+        archived: false,
+        reason: error.message || 'Archive request failed.'
+      };
+
+    } finally {
+      archiveInProgress = false;
+    }
+  }
+
   function handleConnectionStateUpdate(event) {
     const detail = event && event.detail;
 
@@ -614,7 +845,6 @@
   }
 
   function handleBrowserOnline() {
-    // Deliberately do not clear the interruption here.
     // A network connection returning is not proof that
     // fresh broker candles have been received and analysed.
     if (latestInterruption) {
@@ -694,6 +924,16 @@
         })
       );
 
+      // Archiving is deliberately asynchronous.
+      // Archive failures must never break chart analysis.
+      archiveFreshAnalysis(result).catch(error => {
+        console.error(
+          '[TensoFx Evidence Archive]',
+          'Unexpected archive failure.',
+          error
+        );
+      });
+
       console.info(
         '[TensoFx Analysis Controller]',
         'Analysis completed.',
@@ -760,6 +1000,9 @@
         listening: true,
         processed_updates: processedUpdates,
         failed_updates: failedUpdates,
+        archived_updates: archivedUpdates,
+        archive_failures: archiveFailures,
+        archive_in_progress: archiveInProgress,
         latest_analysis: latestAnalysis,
         latest_interruption: latestInterruption,
         connection_state: latestConnectionState
@@ -772,6 +1015,17 @@
 
     getLatestInterruption() {
       return latestInterruption;
+    },
+
+    archiveLatestAnalysis() {
+      if (!latestAnalysis) {
+        return Promise.resolve({
+          archived: false,
+          reason: 'No analysis is available.'
+        });
+      }
+
+      return archiveFreshAnalysis(latestAnalysis);
     },
 
     renderLatestAnalysis() {
