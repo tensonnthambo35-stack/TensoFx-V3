@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -195,7 +196,8 @@
           MT5 is offline. Connect the bridge before requesting live market analysis. General educational questions can still be discussed.
         </div>
       </section>
-            <section class="view" id="view-signals" aria-labelledby="signalsTitle">
+
+      <section class="view" id="view-signals" aria-labelledby="signalsTitle">
         <div class="eyebrow">RULE-BASED TRADE IDEAS</div>
         <h1 id="signalsTitle">Signals</h1>
         <p class="muted">Every setup must be traceable to fresh broker data.</p>
@@ -392,7 +394,7 @@
             </div>
             <span class="tag" id="paperJournalCount">0 TRADES</span>
           </div>
-                    <p class="muted">Each completed simulation will preserve the evidence behind the decision, not just its profit or loss.</p>
+          <p class="muted">Each completed simulation will preserve the evidence behind the decision, not just its profit or loss.</p>
 
           <ul class="rule-list">
             <li>Currency pair, direction and trading session.</li>
@@ -577,11 +579,21 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- Updated JavaScript paths -->
+  <!-- Application and analysis modules -->
   <script src="core/app.js"></script>
+
+  <!-- Independent historical data repository -->
+  <script src="core/market-data-repository.js"></script>
+
+  <!-- Deterministic analysis engine and strategy modules -->
   <script src="engines/analysis-engine.js"></script>
   <script src="engines/market-context-engine.js"></script>
   <script src="strategies/smc.js"></script>
+
+  <!-- Shared multi-timeframe analysis coordinator -->
+  <script src="core/multi-timeframe-analysis.js"></script>
+
+  <!-- Existing controllers and application engines -->
   <script src="core/analysis-controller.js"></script>
   <script src="core/chart-engine.js"></script>
   <script src="core/chart-annotation-display.js"></script>
