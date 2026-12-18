@@ -348,7 +348,7 @@
       event: 'NONE',
       direction: 'NEUTRAL',
       level: null,
-      reason: 'No new close-confirmed structure break.'
+       reason: 'No new close-confirmed structure break.'
     };
   }
 
@@ -419,7 +419,6 @@
       tolerance,
       'EQUAL_LOWS'
     );
-       );
 
     return {
       equalHighs: equalHighs.at(-1) || null,
@@ -699,8 +698,7 @@
         },
         historicalAtr
       );
-
-      const eqh = historicalEqualLevels.equalHighs;
+          const eqh = historicalEqualLevels.equalHighs;
       const eql = historicalEqualLevels.equalLows;
 
       if (eql && bar.low < eql.price && bar.close > eql.price) {
@@ -799,7 +797,7 @@
           'The latest confirmed swing sequence does not establish a directional HH/HL or LH/LL structure.',
         direction: 'NEUTRAL',
         strength: 'LOW',
-            confirmed: true
+        confirmed: true
       });
     }
 
@@ -1021,8 +1019,7 @@
 
     return invalidation;
   }
-
-  function getAnnotationMetadata(conceptId, status) {
+    function getAnnotationMetadata(conceptId, status) {
     const isStructureBreak =
       conceptId === 'SMC_BOS' ||
       conceptId === 'SMC_CHOCH';
@@ -1199,7 +1196,7 @@
           `${pool.touches} confirmed swing highs fall within ${pool.tolerance} price tolerance.`
         ],
         'A sustained close above the cluster removes its current equal-high interpretation.'
-             ));
+      ));
     }
       for (const pool of equalLevels.allEqualLows) {
       add(annotationBase(
@@ -1371,8 +1368,7 @@
 
     return annotations;
   }
-
-  function buildSetups(
+    function buildSetups(
     context,
     breakResult,
     liquidity,
@@ -1503,7 +1499,8 @@
       ]
     }];
   }
-   function analyse(context) {
+
+  function analyse(context) {
     if (
       !context ||
       context.symbol !== 'EURUSD' ||
@@ -1726,4 +1723,4 @@
     `TensoFX SMC Engine v${VERSION} initialised.`,
     registration
   );
-})(); 
+})();
