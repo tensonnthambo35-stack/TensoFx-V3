@@ -1,7 +1,7 @@
 /* 
  * TensoFX V4 — Smart Money Concepts Engine
  * Phase 3.1: SMC Evidence Collection and Chart Annotations
- * Version: 1.2.2
+ * Version: 1.2.3
  *
  * Foundation: Smart Money Concept by Mpho Ramochela Trevor.
  *
@@ -32,7 +32,7 @@
     return;
   }
 
-  const VERSION = '1.2.2';
+  const VERSION = '1.2.3';
   const MODULE_NAME = 'smc';
 
   const CONFIG = Object.freeze({
@@ -159,24 +159,39 @@
         }
       }
 
+      const confirmation = {
+        index: i,
+        time: candidate.time,
+        confirmedIndex: i + right,
+        confirmedTime: bars[i + right].time
+      };
+
       if (isHigh) {
         highs.push({
-          index: i,
-          time: candidate.time,
+          ...confirmation,
           price: candidate.high
         });
       }
 
       if (isLow) {
         lows.push({
-          index: i,
-          time: candidate.time,
+          ...confirmation,
           price: candidate.low
         });
       }
     }
 
     return { highs, lows };
+  }
+
+  function isSwingConfirmedBefore(swing, candleIndex) {
+    if (!swing || !Number.isInteger(swing.index)) return false;
+
+    const confirmedIndex = Number.isInteger(swing.confirmedIndex)
+      ? swing.confirmedIndex
+      : swing.index + CONFIG.swingRightBars;
+
+    return confirmedIndex < candleIndex;
   }
 
   function classifyStructure(swings) {
@@ -259,12 +274,14 @@
     const latest = bars[bars.length - 1];
     const previous = bars[bars.length - 2];
 
+    const latestIndex = bars.length - 1;
+
     const priorHighs = swings.highs.filter(
-      swing => swing.index < bars.length - 1
+      swing => isSwingConfirmedBefore(swing, latestIndex)
     );
 
     const priorLows = swings.lows.filter(
-      swing => swing.index < bars.length - 1
+      swing => isSwingConfirmedBefore(swing, latestIndex)
     );
 
     const high = priorHighs.at(-1);
@@ -373,7 +390,15 @@
         firstTime: cluster.points[0].time,
         lastTime: cluster.points.at(-1).time,
         tolerance: roundPrice(tolerance),
-        swingTimes: cluster.points.map(point => point.time)
+        swingTimes: cluster.points.map(point => point.time),
+        formedAtIndex: Number.isInteger(cluster.points[1].confirmedIndex)
+          ? cluster.points[1].confirmedIndex
+          : Number.isInteger(cluster.points[1].index)
+            ? cluster.points[1].index + CONFIG.swingRightBars
+            : null,
+        formedAtTime: Number.isInteger(cluster.points[1].confirmedIndex)
+          ? cluster.points[1].confirmedTime
+          : null
       }));
   }
 
@@ -394,6 +419,7 @@
       tolerance,
       'EQUAL_LOWS'
     );
+       );
 
     return {
       equalHighs: equalHighs.at(-1) || null,
@@ -404,15 +430,41 @@
     };
   }
 
+  function getPoolFormationIndex(pool, swings) {
+    if (!pool || !Array.isArray(swings)) return null;
+
+    if (Number.isInteger(pool.formedAtIndex)) {
+      return pool.formedAtIndex;
+    }
+
+    if (!Array.isArray(pool.swingTimes) || pool.swingTimes.length < 2) {
+      return null;
+    }
+
+    const secondSwing = swings.find(
+      swing => swing.time === pool.swingTimes[1]
+    );
+
+    if (!secondSwing || !Number.isInteger(secondSwing.index)) {
+      return null;
+    }
+
+    return Number.isInteger(secondSwing.confirmedIndex)
+      ? secondSwing.confirmedIndex
+      : secondSwing.index + CONFIG.swingRightBars;
+  }
+
   function detectLiquiditySweep(bars, swings, equalLevels = null) {
     const latest = bars.at(-1);
 
+    const latestIndex = bars.length - 1;
+
     const priorHighs = swings.highs.filter(
-      swing => swing.index < bars.length - 1
+      swing => isSwingConfirmedBefore(swing, latestIndex)
     );
 
     const priorLows = swings.lows.filter(
-      swing => swing.index < bars.length - 1
+      swing => isSwingConfirmedBefore(swing, latestIndex)
     );
 
     const high = priorHighs.at(-1);
@@ -430,8 +482,29 @@
       latest.close > low.price
     );
 
-    const equalHigh = equalLevels && equalLevels.equalHighs;
-    const equalLow = equalLevels && equalLevels.equalLows;
+    const equalHighCandidate = equalLevels && equalLevels.equalHighs;
+    const equalLowCandidate = equalLevels && equalLevels.equalLows;
+
+    const equalHighFormationIndex = getPoolFormationIndex(
+      equalHighCandidate,
+      swings.highs
+    );
+    const equalLowFormationIndex = getPoolFormationIndex(
+      equalLowCandidate,
+      swings.lows
+    );
+
+    const equalHigh =
+      Number.isInteger(equalHighFormationIndex) &&
+      equalHighFormationIndex < latestIndex
+        ? equalHighCandidate
+        : null;
+
+    const equalLow =
+      Number.isInteger(equalLowFormationIndex) &&
+      equalLowFormationIndex < latestIndex
+        ? equalLowCandidate
+        : null;
 
     const sweptEqualHighs = Boolean(
       equalHigh &&
@@ -588,13 +661,16 @@
     for (let i = start; i < bars.length; i++) {
       const bar = bars[i];
 
-      const priorHigh = swings.highs
-        .filter(point => point.index < i)
-        .at(-1);
+      const confirmedHighs = swings.highs.filter(
+        point => isSwingConfirmedBefore(point, i)
+      );
 
-      const priorLow = swings.lows
-        .filter(point => point.index < i)
-        .at(-1);
+      const confirmedLows = swings.lows.filter(
+        point => isSwingConfirmedBefore(point, i)
+      );
+
+      const priorHigh = confirmedHighs.at(-1);
+      const priorLow = confirmedLows.at(-1);
 
       if (
         priorLow &&
@@ -612,8 +688,20 @@
         bearishSweep = true;
       }
 
-      const eqh = equalLevels.equalHighs;
-      const eql = equalLevels.equalLows;
+      // Rebuild equal-level pools from information available before this
+      // candle. The event candle itself is excluded from both swing and ATR
+      // calculations so a future pool cannot be projected backwards.
+      const historicalAtr = calculateATR(bars.slice(0, i));
+      const historicalEqualLevels = detectEqualLevels(
+        {
+          highs: confirmedHighs,
+          lows: confirmedLows
+        },
+        historicalAtr
+      );
+
+      const eqh = historicalEqualLevels.equalHighs;
+      const eql = historicalEqualLevels.equalLows;
 
       if (eql && bar.low < eql.price && bar.close > eql.price) {
         bullishSweep = true;
@@ -711,7 +799,7 @@
           'The latest confirmed swing sequence does not establish a directional HH/HL or LH/LL structure.',
         direction: 'NEUTRAL',
         strength: 'LOW',
-        confirmed: true
+            confirmed: true
       });
     }
 
@@ -1111,7 +1199,7 @@
           `${pool.touches} confirmed swing highs fall within ${pool.tolerance} price tolerance.`
         ],
         'A sustained close above the cluster removes its current equal-high interpretation.'
-      ));
+             ));
     }
       for (const pool of equalLevels.allEqualLows) {
       add(annotationBase(
@@ -1415,8 +1503,7 @@
       ]
     }];
   }
-
-  function analyse(context) {
+   function analyse(context) {
     if (
       !context ||
       context.symbol !== 'EURUSD' ||
@@ -1639,4 +1726,4 @@
     `TensoFX SMC Engine v${VERSION} initialised.`,
     registration
   );
-})();
+})(); 
