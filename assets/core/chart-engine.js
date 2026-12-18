@@ -21,6 +21,7 @@
  * - Annotation lifecycle styling.
  * - Analysis event integration.
  * - Annotation selection and explanation.
+ * - Progressive historical candle pagination.
  *
  * This module only visualises analytical evidence.
  * It does not generate BUY/SELL decisions or trades.
@@ -100,6 +101,11 @@ let requestNumber = 0;
 let visibleCount = 100;
 let endIndex = 0;
 let verticalOffset = 0;
+
+// Progressive historical candle pagination.
+let hasMoreHistory = false;
+let olderRequestInFlight = false;
+let historyPaginationStarted = false;
 
 let annotations = [];
 let drawnAnnotations = new Map();
@@ -675,6 +681,8 @@ candles = [];
 endIndex = 0;
 visibleCount = 100;
 verticalOffset = 0;
+hasMoreHistory = false;
+historyPaginationStarted = false;
 }
 
 currentSymbol = nextSymbol;
@@ -800,11 +808,38 @@ publishCandleError(
 return;
 }
 
+const hadExistingCandles = candles.length > 0;
+
 const wasAtLatest =
+!hadExistingCandles ||
 endIndex === 0 ||
 endIndex >= candles.length;
 
-candles = validBars;
+const previousRightEdge =
+!wasAtLatest && candles.length
+? candles[Math.max(
+0,
+Math.min(endIndex, candles.length) - 1
+)]?.time
+: null;
+
+// Merge refreshed candles with previously loaded history.
+// Fresh API values replace matching timestamps.
+const mergedCandles = new Map(
+candles.map(bar => [bar.time, bar])
+);
+
+validBars.forEach(bar => {
+mergedCandles.set(bar.time, bar);
+});
+
+candles = [...mergedCandles.values()]
+.sort((a, b) => a.time - b.time);
+
+// Preserve pagination progress during automatic refreshes.
+if (!historyPaginationStarted) {
+hasMoreHistory = result.has_more === true;
+}
 
 window.dispatchEvent(
 new CustomEvent('tensofx:candles-updated', {
@@ -820,7 +855,13 @@ bars: result.bars
 if (wasAtLatest) {
 endIndex = candles.length;
 } else {
-endIndex = Math.min(endIndex, candles.length);
+const previousIndex = candles.findIndex(
+bar => bar.time === previousRightEdge
+);
+
+endIndex = previousIndex >= 0
+? previousIndex + 1
+: Math.min(endIndex, candles.length);
 }
 
 visibleCount = Math.min(visibleCount, candles.length);
@@ -879,6 +920,118 @@ showMessage(
 
 info.textContent = 'Candle service unavailable.';
 }
+}
+}
+
+async function loadOlderCandles() {
+if (
+olderRequestInFlight ||
+!hasMoreHistory ||
+!candles.length
+) {
+return;
+}
+
+const requestedSymbol = currentSymbol;
+const requestedTimeframe = selectedTimeframe;
+const apiTimeframe = TIMEFRAME_MAP[requestedTimeframe];
+const oldestTime = candles[0].time;
+const requestAtStart = requestNumber;
+
+if (!apiTimeframe) return;
+
+olderRequestInFlight = true;
+historyPaginationStarted = true;
+
+try {
+const query = new URLSearchParams({
+symbol: requestedSymbol,
+timeframe: apiTimeframe,
+limit: String(DEFAULT_LIMIT),
+before: String(oldestTime)
+});
+
+const response = await fetch(
+`${CANDLES_API}?${query.toString()}`,
+{
+method: 'GET',
+cache: 'no-store'
+}
+);
+
+if (!response.ok) {
+throw new Error(
+`Older candle API returned HTTP ${response.status}`
+);
+}
+
+const result = await response.json();
+
+// A regular refresh or chart change invalidates this response.
+if (
+requestAtStart !== requestNumber ||
+requestedSymbol !== currentSymbol ||
+requestedTimeframe !== selectedTimeframe ||
+candles[0]?.time !== oldestTime
+) {
+return;
+}
+
+if (
+result.status !== 'received' ||
+!Array.isArray(result.bars)
+) {
+hasMoreHistory = false;
+drawAll();
+return;
+}
+
+const existingTimes = new Set(
+candles.map(bar => bar.time)
+);
+
+const olderBars = result.bars
+.filter(validCandle)
+.map(bar => ({
+time: Number(bar.time),
+open: Number(bar.open),
+high: Number(bar.high),
+low: Number(bar.low),
+close: Number(bar.close),
+tick_volume: Number(bar.tick_volume || 0)
+}))
+.filter(bar =>
+bar.time < oldestTime &&
+!existingTimes.has(bar.time)
+)
+.sort((a, b) => a.time - b.time);
+
+if (!olderBars.length) {
+hasMoreHistory = false;
+drawAll();
+return;
+}
+
+// Prepend older history while preserving the current viewport.
+candles = [...olderBars, ...candles];
+endIndex += olderBars.length;
+visibleCount = Math.min(visibleCount, candles.length);
+hasMoreHistory = result.has_more === true;
+
+drawAll();
+
+console.info(
+`TensoFX loaded ${olderBars.length} older ${apiTimeframe} candles.`
+);
+
+} catch (error) {
+console.warn(
+'TensoFX older candle retrieval failed:',
+error
+);
+
+} finally {
+olderRequestInFlight = false;
 }
 }
 
@@ -1578,7 +1731,7 @@ latest.time === candles[candles.length - 1].time;
 
 const currentLiveTick =
 latestIsVisibleForMarker ? getLiveTickForChart() : null;
-   
+
 const hasLivePrice = Boolean(currentLiveTick);
 
 const markerPrice =
@@ -1857,6 +2010,8 @@ endIndex = candles.length;
 verticalOffset = 0;
 
 candles = [];
+hasMoreHistory = false;
+historyPaginationStarted = false;
 
 annotations = annotations.filter(
 item =>
@@ -1925,6 +2080,14 @@ Math.min(candles.length, endIndex + delta)
 );
 
 drawAll();
+
+// Retrieve the next page when the chart reaches loaded history's left edge.
+if (
+endIndex <= visibleCount &&
+hasMoreHistory
+) {
+loadOlderCandles();
+}
 }
 
 function resetChartView() {
@@ -1995,6 +2158,8 @@ chartTitle.textContent = `${symbol} · Chart`;
 candles = [];
 endIndex = 0;
 verticalOffset = 0;
+hasMoreHistory = false;
+historyPaginationStarted = false;
 
 annotations = annotations.filter(
 item => item.symbol === symbol
@@ -2402,6 +2567,8 @@ candles = [];
 endIndex = 0;
 visibleCount = 100;
 verticalOffset = 0;
+hasMoreHistory = false;
+historyPaginationStarted = false;
 
 annotations = annotations.filter(
 item => item.symbol === currentSymbol
@@ -2499,4 +2666,4 @@ console.info(
 'TensoFX advanced chart engine v2.0.0 initialised.'
 );
 
-})();   
+})();
