@@ -1785,3 +1785,107 @@ It should not simply identify trading opportunities. It should also understand h
 **Core principle: TensoFx must learn from evidence, validate what it learns, and improve only when measurable results justify the change.**
 
 This architectural direction is approved for future planning. It does not indicate that the learning engine, Python integration or machine-learning capabilities have already been implemented.
+---
+
+# LATEST DEVELOPMENT UPDATE — SMC CHRONOLOGICAL LOOK-AHEAD CORRECTION
+
+**Update date:** 18 December 2026  
+**Status:** IMPLEMENTED AND COMMITTED TO MAIN
+
+## 1. SMC Strategy Update
+
+**File:** `assets/strategies/smc.js`
+
+**Previous version:** 1.2.2  
+**Current version:** 1.2.3
+
+**Latest commit:** `6611c0d4b7ff1b55c5b3a551bbc437f5a13816af`
+
+Commit message: `Update smc.js`
+
+The SMC engine has received a chronological confirmation correction to prevent future information from influencing historical liquidity analysis.
+
+### Changes implemented
+
+1. Swing points now preserve their original candle index and time, together with the index and time at which the pivot becomes confirmed.
+2. Structure-break detection only uses swings confirmed before the candle being evaluated.
+3. Equal-high and equal-low liquidity clusters now record when the pool becomes knowable.
+4. Liquidity-sweep detection rejects pools that have not yet formed or whose formation time is unknown.
+5. Historical liquidity-context analysis rebuilds equal-level pools using only information available before each historical candle.
+6. Order-block detection inherits the corrected chronological liquidity context.
+
+### Verification status
+
+- Corrected version committed to GitHub `main`.
+- Latest source fetched from GitHub after the user's commit.
+- Version 1.2.3 confirmed.
+- Swing confirmation metadata confirmed.
+- Equal-pool formation safeguards confirmed.
+- Historical equal-level reconstruction confirmed.
+- The accidental extra closing statement in the previous replacement was removed in the corrected commit.
+
+This update establishes source-level verification. It does not establish full browser integration, deployment verification, backtesting performance or complete SMC methodology validation.
+
+## 2. Current SMC Limitations
+
+The SMC engine remains an evidence-collection module.
+
+It does not independently authorise BUY or SELL decisions.
+
+Still outstanding:
+
+- Complete SMC methodology validation against the supplied reference materials.
+- Higher-timeframe supply/demand and POI alignment.
+- Premium/discount integration with the broader multi-timeframe architecture.
+- Inducement and additional liquidity concepts.
+- Strong/weak swing grading.
+- Comprehensive historical and forward testing.
+- Verification of annotation and evidence persistence through the complete application workflow.
+
+Any developing setup must remain distinguishable from a confirmed entry.
+
+## 3. Updated Development Position
+
+The SMC chronological correction is complete at source level.
+
+The overall development stage remains:
+
+**Historical and Multi-Timeframe Intelligence Foundation.**
+
+The next task is not another immediate SMC replacement. It is a source audit of the existing data and analysis architecture.
+
+## 4. Immediate Next Checkpoint
+
+Start with a fresh audit of:
+
+- `worker.js`
+- `assets/core/market-data-repository.js`
+- `assets/core/chart-engine.js`
+- `assets/core/analysis-controller.js`
+- `assets/engines/analysis-engine.js`
+- `assets/index.html`
+
+Objectives:
+
+1. Establish how the independent historical market-data repository retrieves and preserves candles.
+2. Determine how all five timeframes can be supplied to analysis independently of the visible chart.
+3. Reconcile the repository, chart and analysis controller into one coherent data flow.
+4. Identify missing integrations and avoid duplicating existing functionality.
+5. Preserve historical evidence, freshness safeguards and existing MT5 bridge configuration.
+
+Do not begin a code replacement until the complete architecture and relevant dependencies have been inspected.
+
+## 5. New-Session Instructions
+
+For the next TensoFx development session:
+
+1. Read the latest `docs/PROJECT_STATUS.md` from GitHub `main` first.
+2. Fetch the latest source files before making technical decisions.
+3. Follow the mandatory one-file-at-a-time workflow.
+4. Provide complete replacement files directly in chat, divided into consecutive copy-ready parts when necessary.
+5. The user alone performs GitHub commits.
+6. Verify every committed replacement before proceeding.
+7. Preserve the zero-budget Cloudflare direction, existing databases, authentication and read-only MT5 bridge.
+8. Never introduce real-money execution or bypass the central WAIT decision.
+
+**End of latest development update.**
