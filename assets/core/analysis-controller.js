@@ -2,16 +2,15 @@
 /*
  * TensoFX V4 — Analysis Controller
  * Phase 3: Historical Evidence Persistence
- * Version: 1.4.0
+ * Version: 1.5.0
  *
  * Responsibilities:
- * - Receive candle updates from chart-engine.js.
- * - Send validated data to TensoFxAnalysis.
- * - Store and publish structured analysis.
- * - Render readable results in the Analyst interface.
- * - Display real candle and Worker receipt ages.
- * - Mark analysis as interrupted when its data becomes unavailable.
- * - Archive verified live SMC annotations through /api/evidence.
+ * - Retrieve independent historical datasets for all five supported timeframes.
+ * - Publish one shared snapshot without merging timeframe candle series.
+ * - Select the matching timeframe result for chart and annotation consumers.
+ * - Render the complete multi-timeframe report in the Analyst interface.
+ * - Preserve connection interruptions and evidence-archive safeguards.
+ * - Keep chart candle updates separate from technical analysis execution.
  *
  * Safety:
  * - Never invent market data or evidence.
@@ -31,15 +30,26 @@
     return;
   }
 
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
 
   let processedUpdates = 0;
   let failedUpdates = 0;
   let archivedUpdates = 0;
   let archiveFailures = 0;
   let latestAnalysis = null;
+  let latestSnapshot = null;
   let latestInterruption = null;
   let archiveInProgress = false;
+
+  let analysisRunInProgress = false;
+  let analysisRunPending = false;
+  let activeAnalysisConnectionSignature = null;
+  let requestedRuns = 0;
+
+  let archiveSnapshotInProgress = false;
+  let pendingArchiveSnapshot = null;
+
+  const snapshotArchiveSignatures = new Map();
 
   const CONNECTION_STATES = Object.freeze([
     'checking',
@@ -424,7 +434,9 @@
       detail
     });
 
-    if (latestAnalysis) {
+    if (latestSnapshot) {
+      renderMultiTimeframeSnapshot(latestSnapshot);
+    } else if (latestAnalysis) {
       renderAnalysis(latestAnalysis);
     } else {
       const statusTag = getElement('.analyst-card .tag');
@@ -710,6 +722,317 @@
     }
   }
 
+
+  /*
+   * MULTI-TIMEFRAME SNAPSHOT PRESENTATION
+   *
+   * The coordinator owns analysis execution. This controller
+   * only selects and publishes the result for the active chart.
+   */
+
+  function getSelectedChartTimeframe(fallback = 'M5') {
+    const chartState = window.TensoFxChart &&
+      typeof window.TensoFxChart.getState === 'function'
+      ? window.TensoFxChart.getState()
+      : null;
+
+    const timeframe = chartState?.timeframe;
+
+    return ['M5', 'M15', 'H1', 'H4', 'D1'].includes(timeframe)
+      ? timeframe
+      : fallback;
+  }
+
+  function buildMultiTimeframeMessage(snapshot, selectedEntry) {
+    const lines = [
+      'TENSOFX MULTI-TIMEFRAME MARKET ANALYSIS',
+      '--------------------------------',
+      `Instrument: ${snapshot.symbol || 'Unknown'}`,
+      `Snapshot status: ${snapshot.analysis_status || 'UNKNOWN'}`,
+      `Data availability: ${snapshot.data_availability || 'UNKNOWN'}`,
+      `Timeframes analysed: ${snapshot.analysed_timeframes ?? 0}/${snapshot.timeframe_count ?? 5}`,
+      `Live-eligible timeframes: ${snapshot.live_eligible_timeframes ?? 0}`,
+      `Snapshot generated: ${formatDate(snapshot.generated_at)}`,
+      '',
+      'INDEPENDENT TIMEFRAME RESULTS',
+      '--------------------------------'
+    ];
+
+    for (const timeframe of ['D1', 'H4', 'H1', 'M15', 'M5']) {
+      const entry = snapshot.timeframes?.[timeframe];
+      const analysis = entry?.analysis;
+
+      if (!entry || entry.status !== 'ANALYSED' || !analysis) {
+        lines.push(
+          `${timeframe} — ${entry?.role || 'ROLE NOT PROVIDED'}`,
+          `Status: ${entry?.status || 'UNAVAILABLE'}`,
+          `Reason: ${entry?.reason || 'No validated historical analysis is available.'}`,
+          ''
+        );
+        continue;
+      }
+
+      lines.push(
+        `${timeframe} — ${entry.role || 'ROLE NOT PROVIDED'}`,
+        `Data status: ${entry.data_status || 'UNKNOWN'}`,
+        `Analysis mode: ${entry.analysis_mode || 'UNKNOWN'}`,
+        `Candles: ${entry.candle_count ?? 0}`,
+        `Latest candle: ${formatDate(entry.last_candle_at)}`,
+        `Freshness: ${analysis.data?.freshness || 'UNKNOWN'}`,
+        `Market context: ${analysis.market_context?.trend || 'UNASSESSED'} / ${analysis.market_context?.structure || 'UNASSESSED'}`,
+        `Evidence: ${Array.isArray(analysis.evidence) ? analysis.evidence.length : 0}`,
+        `Decision: ${analysis.decision || 'WAIT'}`,
+        ''
+      );
+    }
+
+    lines.push(
+      'CENTRAL DECISION',
+      '--------------------------------',
+      `Bias: ${snapshot.bias || 'NEUTRAL'}`,
+      `Decision: ${snapshot.decision || 'WAIT'}`,
+      `Central evaluation: ${snapshot.central_evaluation || 'NOT IMPLEMENTED'}`,
+      'Timeframes remain independent. No majority vote or directional signal is manufactured.',
+      '',
+      'SELECTED CHART TIMEFRAME',
+      '--------------------------------',
+      selectedEntry?.timeframe || 'Unavailable',
+      '',
+      selectedEntry?.analysis
+        ? buildAnalysisMessage(selectedEntry.analysis)
+        : 'No completed analysis is available for the selected chart timeframe. The system remains on WAIT.'
+    );
+
+    if (latestInterruption) {
+      lines.push(
+        '',
+        'DATA INTERRUPTION NOTICE',
+        '--------------------------------',
+        getInterruptionMessage(),
+        'Previously analysed data is retained for reference and is not live confirmation.'
+      );
+    }
+
+    return lines.join('\n');
+  }
+
+  function renderMultiTimeframeSnapshot(snapshot) {
+    const response = getElement('#analystResponse');
+    const statusTag = getElement('.analyst-card .tag');
+    if (!response || !snapshot) return;
+
+    const timeframe = getSelectedChartTimeframe();
+    const selectedEntry = snapshot.timeframes?.[timeframe] || null;
+
+    response.textContent = buildMultiTimeframeMessage(snapshot, selectedEntry);
+    response.style.whiteSpace = 'pre-wrap';
+    response.style.overflowWrap = 'anywhere';
+    response.style.lineHeight = '1.65';
+    response.dataset.userResponse = 'true';
+    response.scrollTop = 0;
+
+    if (statusTag) {
+      statusTag.textContent =
+        getInterruptionStatus() ||
+        (selectedEntry?.analysis
+          ? getDataStatus(selectedEntry.analysis)
+          : 'ANALYSIS UNAVAILABLE');
+    }
+  }
+
+  function publishSelectedChartAnalysis(timeframe) {
+    const selectedTimeframe = getSelectedChartTimeframe(timeframe || 'M5');
+    const entry = latestSnapshot?.timeframes?.[selectedTimeframe];
+
+    if (!entry || entry.status !== 'ANALYSED' || !entry.analysis) {
+      latestAnalysis = null;
+      window.TensoFxLatestAnalysis = null;
+      if (latestSnapshot) renderMultiTimeframeSnapshot(latestSnapshot);
+      return false;
+    }
+
+    latestAnalysis = entry.analysis;
+    window.TensoFxLatestAnalysis = latestAnalysis;
+
+    if (
+      latestAnalysis.data?.freshness === 'FRESH' &&
+      latestAnalysis.live_eligibility?.allowed === true &&
+      latestConnectionState.state === 'live' &&
+      latestConnectionState.marketStatus === 'OPEN' &&
+      latestConnectionState.liveEligible === true
+    ) {
+      clearInterruption();
+    }
+
+    renderMultiTimeframeSnapshot(latestSnapshot);
+    window.dispatchEvent(new CustomEvent('tensofx:analysis-updated', {
+      detail: latestAnalysis
+    }));
+    return true;
+  }
+
+  /*
+   * EVIDENCE ARCHIVE QUEUE
+   *
+   * The existing archive endpoint remains unchanged.
+   * One timeframe is archived at a time because the legacy
+   * archive function intentionally permits only one request.
+   */
+
+  function createArchiveSignature(result) {
+    return JSON.stringify({
+      timeframe: result.timeframe,
+      last_candle_at: result.data?.last_candle_at || null,
+      annotations: Array.isArray(result.annotations) ? result.annotations : []
+    });
+  }
+
+  async function archiveSnapshotEvidence(snapshot) {
+    if (!snapshot?.timeframes) return;
+
+    pendingArchiveSnapshot = snapshot;
+    if (archiveSnapshotInProgress) return;
+
+    archiveSnapshotInProgress = true;
+    try {
+      while (pendingArchiveSnapshot) {
+        const currentSnapshot = pendingArchiveSnapshot;
+        pendingArchiveSnapshot = null;
+
+        for (const timeframe of ['D1', 'H4', 'H1', 'M15', 'M5']) {
+          const result = currentSnapshot.timeframes[timeframe]?.analysis;
+          if (
+            !result ||
+            !canArchiveAnalysis(result) ||
+            !Array.isArray(result.annotations) ||
+            result.annotations.length === 0
+          ) continue;
+
+          const signature = createArchiveSignature(result);
+          if (snapshotArchiveSignatures.get(timeframe) === signature) continue;
+
+          const outcome = await archiveFreshAnalysis(result);
+          if (outcome.archived) snapshotArchiveSignatures.set(timeframe, signature);
+        }
+      }
+    } finally {
+      archiveSnapshotInProgress = false;
+    }
+  }
+
+  function handleMultiTimeframeAnalysisUpdate(event) {
+    const snapshot = event?.detail;
+    if (!snapshot || typeof snapshot !== 'object' || !snapshot.timeframes) {
+      failedUpdates++;
+      publishError(
+        'INVALID_MULTI_TIMEFRAME_SNAPSHOT',
+        'The multi-timeframe coordinator published an invalid snapshot.'
+      );
+      return;
+    }
+
+    latestSnapshot = snapshot;
+    processedUpdates++;
+    publishSelectedChartAnalysis();
+
+    archiveSnapshotEvidence(snapshot).catch(error => {
+      console.error('[TensoFx Evidence Archive]', 'Unexpected multi-timeframe archive failure.', error);
+    });
+
+    console.info('[TensoFx Analysis Controller]', 'Multi-timeframe snapshot received.', {
+      symbol: snapshot.symbol,
+      status: snapshot.analysis_status,
+      analysed: snapshot.analysed_timeframes,
+      unavailable: snapshot.unavailable_timeframes,
+      decision: snapshot.decision
+    });
+  }
+
+  /*
+   * COORDINATOR SCHEDULER
+   *
+   * Identical requests are coalesced. If the connection state
+   * changes during a run, one follow-up run uses the newest state.
+   */
+
+  function getCoordinatorConnectionState(coordinator) {
+    const state = typeof coordinator.getStatus === 'function'
+      ? coordinator.getStatus()?.connection_state
+      : null;
+    return latestConnectionState.state !== 'unknown'
+      ? latestConnectionState
+      : (state || latestConnectionState);
+  }
+
+  function connectionStateSignature(state) {
+    return JSON.stringify({
+      state: state?.state || 'unknown',
+      marketStatus: state?.marketStatus || 'UNKNOWN',
+      liveEligible: state?.liveEligible === true,
+      lastTickTime: state?.lastTickTime ?? null,
+      receivedAt: state?.receivedAt || null,
+      observedAt: state?.observedAt || null
+    });
+  }
+
+  async function requestMultiTimeframeAnalysis() {
+    const coordinator = window.TensoFxMultiTimeframeAnalysis;
+    if (!coordinator || typeof coordinator.run !== 'function') return null;
+
+    requestedRuns++;
+
+    const initialState = getCoordinatorConnectionState(coordinator);
+    const initialSignature = connectionStateSignature(initialState);
+
+    if (analysisRunInProgress) {
+      analysisRunPending = initialSignature !== activeAnalysisConnectionSignature;
+      return null;
+    }
+
+    analysisRunInProgress = true;
+    let latestResult = null;
+
+    try {
+      let nextState = initialState;
+      let nextSignature = initialSignature;
+
+      do {
+        analysisRunPending = false;
+        activeAnalysisConnectionSignature = nextSignature;
+
+        try {
+          latestResult = await coordinator.run({
+            symbol: 'EURUSD',
+            connectionState: nextState
+          });
+        } catch (error) {
+          failedUpdates++;
+          publishError(
+            'MULTI_TIMEFRAME_ANALYSIS_FAILED',
+            error?.message || 'Multi-timeframe analysis failed.',
+            { requested_runs: requestedRuns }
+          );
+          applyInterruption(
+            'ANALYSIS UNAVAILABLE',
+            'The independent historical multi-timeframe analysis could not be completed. Previous verified results, if any, are retained for reference only.'
+          );
+        }
+
+        nextState = getCoordinatorConnectionState(coordinator);
+        nextSignature = connectionStateSignature(nextState);
+        if (nextSignature !== activeAnalysisConnectionSignature) {
+          analysisRunPending = true;
+        }
+      } while (analysisRunPending);
+
+    } finally {
+      analysisRunInProgress = false;
+      activeAnalysisConnectionSignature = null;
+    }
+
+    return latestResult;
+  }
+
   function handleConnectionStateUpdate(event) {
     const detail = event && event.detail;
 
@@ -812,19 +1135,24 @@
   }
 
   function handleCandleError(event) {
-    const detail = event && event.detail
-      ? event.detail
-      : {};
+    const detail = event && event.detail ? event.detail : {};
 
-    const code =
-      typeof detail.code === 'string'
-        ? detail.code
-        : 'CANDLE_RETRIEVAL_FAILED';
+    // Chart retrieval and independent analytical history are separate.
+    if (window.TensoFxMarketDataRepository) {
+      console.warn(
+        '[TensoFx Analysis Controller]',
+        'Chart candle retrieval failed; independent analytical history remains separate.',
+        detail
+      );
+      return;
+    }
 
-    const message =
-      typeof detail.message === 'string'
-        ? detail.message
-        : 'Candle retrieval failed.';
+    const code = typeof detail.code === 'string'
+      ? detail.code
+      : 'CANDLE_RETRIEVAL_FAILED';
+    const message = typeof detail.message === 'string'
+      ? detail.message
+      : 'Candle retrieval failed.';
 
     applyInterruption(
       'STALE DATA',
@@ -857,113 +1185,30 @@
   }
 
   function handleCandleUpdate(event) {
-    try {
-      const detail = event && event.detail;
-
-      if (!detail || typeof detail !== 'object') {
-        throw new TypeError(
-          'Candle update event has no valid detail.'
-        );
-      }
-
-      const {
-        symbol,
-        timeframe,
-        received_at,
-        bars
-      } = detail;
-
-      if (
-        typeof symbol !== 'string' ||
-        typeof timeframe !== 'string' ||
-        typeof received_at !== 'string' ||
-        !Array.isArray(bars)
-      ) {
-        throw new TypeError(
-          'Candle update is missing required fields.'
-        );
-      }
-
-      if (
-        !window.TensoFxAnalysis ||
-        typeof window.TensoFxAnalysis.analyze !== 'function'
-      ) {
-        throw new Error(
-          'TensoFx Analysis Engine is not available.'
-        );
-      }
-
-      const result = window.TensoFxAnalysis.analyze({
-        symbol,
-        timeframe,
-        received_at,
-        bars,
-        connection_state: latestConnectionState
-      });
-
-      if (!result || typeof result !== 'object') {
-        throw new Error(
-          'Analysis engine returned an invalid result.'
-        );
-      }
-
-      latestAnalysis = result;
-      window.TensoFxLatestAnalysis = result;
-
-      processedUpdates += 1;
-
-      // A new analysis replaces the interrupted report.
-      // Its own freshness assessment remains authoritative.
-      clearInterruption();
-
-      renderAnalysis(result);
-
-      window.dispatchEvent(
-        new CustomEvent('tensofx:analysis-updated', {
-          detail: result
-        })
-      );
-
-      // Archiving is deliberately asynchronous.
-      // Archive failures must never break chart analysis.
-      archiveFreshAnalysis(result).catch(error => {
-        console.error(
-          '[TensoFx Evidence Archive]',
-          'Unexpected archive failure.',
-          error
-        );
-      });
-
-      console.info(
-        '[TensoFx Analysis Controller]',
-        'Analysis completed.',
-        {
-          symbol: result.symbol,
-          timeframe: result.timeframe,
-          decision: result.decision,
-          bias: result.bias,
-          freshness: result.data?.freshness
-        }
-      );
-
-    } catch (error) {
-      failedUpdates += 1;
-
-      publishError(
-        'ANALYSIS_UPDATE_FAILED',
-        error.message || 'Unknown analysis error.',
-        {
-          processed_updates: processedUpdates,
-          failed_updates: failedUpdates
-        }
-      );
-
-      applyInterruption(
-        'UNVERIFIED DATA',
-        'A new candle update could not be analysed. The previous report is retained for reference only.',
-        { error: error.message || 'Unknown analysis error.' }
-      );
+    const detail = event && event.detail;
+    if (
+      !detail ||
+      typeof detail !== 'object' ||
+      typeof detail.symbol !== 'string' ||
+      typeof detail.timeframe !== 'string'
+    ) {
+      failedUpdates++;
+      publishError('INVALID_CHART_CANDLE_EVENT','The chart published an invalid candle-selection event.');
+      return;
     }
+
+    // Chart candles select the display timeframe only.
+    if (
+      detail.symbol !== 'EURUSD' ||
+      !['M5', 'M15', 'H1', 'H4', 'D1'].includes(detail.timeframe)
+    ) return;
+
+    if (!latestSnapshot) {
+      requestMultiTimeframeAnalysis();
+      return;
+    }
+
+    publishSelectedChartAnalysis(detail.timeframe);
   }
 
   window.addEventListener(
@@ -991,6 +1236,27 @@
     handleBrowserOnline
   );
 
+  window.addEventListener(
+    'tensofx:multi-timeframe-analysis-updated',
+    handleMultiTimeframeAnalysisUpdate
+  );
+
+  window.addEventListener(
+    'tensofx:connection-state-updated',
+    requestMultiTimeframeAnalysis
+  );
+
+  window.addEventListener(
+    'online',
+    requestMultiTimeframeAnalysis
+  );
+
+  window.addEventListener(
+    'load',
+    requestMultiTimeframeAnalysis,
+    { once: true }
+  );
+
   window.TensoFxAnalysisController = Object.freeze({
     version: VERSION,
 
@@ -1004,7 +1270,12 @@
         archive_failures: archiveFailures,
         archive_in_progress: archiveInProgress,
         latest_analysis: latestAnalysis,
+        latest_snapshot: latestSnapshot,
         latest_interruption: latestInterruption,
+        analysis_run_in_progress: analysisRunInProgress,
+        analysis_run_pending: analysisRunPending,
+        requested_runs: requestedRuns,
+        archive_snapshot_in_progress: archiveSnapshotInProgress,
         connection_state: latestConnectionState
       };
     },
@@ -1012,6 +1283,12 @@
     getLatestAnalysis() {
       return latestAnalysis;
     },
+
+    getLatestSnapshot() {
+      return latestSnapshot;
+    },
+
+    requestMultiTimeframeAnalysis,
 
     getLatestInterruption() {
       return latestInterruption;
@@ -1029,10 +1306,12 @@
     },
 
     renderLatestAnalysis() {
-      if (!latestAnalysis) {
-        return false;
+      if (latestSnapshot) {
+        renderMultiTimeframeSnapshot(latestSnapshot);
+        return true;
       }
 
+      if (!latestAnalysis) return false;
       renderAnalysis(latestAnalysis);
       return true;
     }
