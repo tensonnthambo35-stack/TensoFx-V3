@@ -3,7 +3,7 @@
  * TensoFX V3
  * Independent Timestamp Resolver
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  *
  * Purpose:
  * Resolve original MT5 server timestamps into candidate UTC timestamps
@@ -15,6 +15,7 @@
  * - It never modifies the original server timestamp.
  * - It never assumes a broker offset or DST calendar.
  * - Only one unambiguous VERIFIED registry match is accepted.
+ * - VERIFIED entries require a rule version and evidence reference.
  */
 
 const VALID_CONFIDENCE = new Set([
@@ -44,6 +45,10 @@ function isPositiveSafeInteger(value) {
   return Number.isSafeInteger(value) && value > 0;
 }
 
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+
 function isValidRegistryEntry(entry) {
   if (
     !entry ||
@@ -54,10 +59,8 @@ function isValidRegistryEntry(entry) {
   }
 
   if (
-    typeof entry.registry_id !== "string" ||
-    entry.registry_id.trim() === "" ||
-    typeof entry.broker_server_id !== "string" ||
-    entry.broker_server_id.trim() === "" ||
+    !isNonEmptyString(entry.registry_id) ||
+    !isNonEmptyString(entry.broker_server_id) ||
     !isPositiveSafeInteger(entry.effective_utc_from) ||
     !Number.isSafeInteger(entry.utc_offset_seconds) ||
     Math.abs(entry.utc_offset_seconds) > MAX_OFFSET_SECONDS ||
@@ -73,6 +76,17 @@ function isValidRegistryEntry(entry) {
     (
       !isPositiveSafeInteger(entry.effective_utc_to) ||
       entry.effective_utc_to <= entry.effective_utc_from
+    )
+  ) {
+    return false;
+  }
+
+  // A VERIFIED offset must have traceable conversion provenance.
+  if (
+    entry.confidence === "VERIFIED" &&
+    (
+      !isNonEmptyString(entry.rule_version) ||
+      !isNonEmptyString(entry.evidence_reference)
     )
   ) {
     return false;
