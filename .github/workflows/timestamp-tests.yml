@@ -1,4 +1,5 @@
-name: TensoFX Timestamp Resolver Tests
+
+name: TensoFX Timestamp Engine Tests
 
 on:
   push:
@@ -23,8 +24,8 @@ permissions:
   contents: read
 
 jobs:
-  timestamp-resolver-tests:
-    name: Run Timestamp Resolver Tests
+  timestamp-engine-tests:
+    name: Run Timestamp Engine Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -36,5 +37,5 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run timestamp resolver tests
-        run: node --test timestamp/timestamp-resolver.test.js
+      - name: Run all timestamp engine tests
+        run: node --test timestamp/*.test.js
