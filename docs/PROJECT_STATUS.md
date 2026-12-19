@@ -1,236 +1,484 @@
-TensoFx V3 — Project Status
+
+# TensoFX V3 — Project Status
 
 Last updated: 19 December 2026
-Repository: "tensonnthambo35-stack/TensoFx-V3"
-Branch: "main"
+
+Repository: `tensonnthambo35-stack/TensoFx-V3`
+Branch: `main`
 Broker: TemplerFX
+MT5 server: `TemplerSecuritiesJSC-Server 1`
 Initial pair: EURUSD
 Backend: Cloudflare Workers
-Worker: "tensofx-v4"
+Worker: `tensofx-v4`
 Development approach: Zero-budget wherever practical.
 
-1. Project Objective
+---
 
-TensoFx is a mobile-first Forex Trading Intelligence System designed to analyse market conditions, identify potential trading opportunities, explain its reasoning and manage risk.
+## 1. Project Objective
 
-The system must support independent strategies, multi-timeframe analysis, historical market evidence and Paper trading.
+TensoFX is a mobile-first Forex Trading Intelligence System designed to analyse market conditions, identify potential trading opportunities, explain its reasoning and manage risk.
 
-Core rule: BUY and SELL must be evidence-based. WAIT is always acceptable when conditions are insufficient.
+The system must support:
+
+- Independent trading strategies.
+- Multi-timeframe analysis.
+- Historical market evidence.
+- Technical and fundamental analysis.
+- Structured trading opportunities.
+- Deterministic risk management.
+- Paper trading and performance evaluation.
+
+Core decision principle:
+
+BUY and SELL must be evidence-based. WAIT is always acceptable when conditions are insufficient.
 
 No real-money execution is authorised.
 
-2. Current Architecture
+---
 
-- Frontend: HTML, CSS and JavaScript in "assets/".
+## 2. Current Architecture
+
+- Frontend: HTML, CSS and JavaScript in `assets/`.
 - Backend: Cloudflare Worker.
+- Worker entry configuration: `timestamp/worker-entry.js`.
+- Original Worker implementation: `worker.js`.
 - Database: Cloudflare D1.
 - Market data: MT5 read-only Expert Advisor bridge.
 - Broker: TemplerFX.
 - Supported timeframes: M5, M15, H1, H4 and D1.
 - Initial instrument: EURUSD.
 
-The existing databases, authentication and historical records must be preserved.
+### Cloudflare resources
 
-3. Implemented Components
+Worker:
+` tensofx-v4 `
+
+Worker endpoint:
+`https://tensofx-v4.tensonnthambo35.workers.dev`
+
+Market database:
+`tensofx_market`
+
+Market database ID:
+`b7d921d7-6928-4170-8bf2-97687ced6211`
+
+Market database binding:
+`MARKET_DB`
+
+User database:
+`tensofx-users`
+
+User database binding:
+`DB`
+
+KV binding:
+`MARKET_DATA`
+
+Important: Existing databases, authentication, market data and historical records must be preserved.
+
+---
+
+## 3. Implemented Components
+
+### 3.1 Market Data and Charting
 
 - MT5 market-data bridge and historical candle backfill.
 - Cloudflare market-data API and historical retrieval.
 - Independent market-data repository.
+- Candlestick chart with zoom, pan and annotations.
+- Progressive historical candle loading and chart navigation.
+- Market Context Engine.
 - Multi-timeframe analysis coordinator.
 - Analysis controller and freshness safeguards.
-- Candlestick chart with zoom, pan and annotations.
-- Market Context Engine.
-- SMC strategy engine, currently version 1.2.3.
+- SMC strategy engine, version 1.2.3.
 - Historical evidence database and initial lifecycle tracking.
-- Progressive historical candle loading and chart navigation.
-- Technical analysis caching in the multi-timeframe coordinator, version 1.1.0.
 
-Verification notes:
+Progressive historical loading was tested and confirmed to work.
 
-- Progressive historical loading was tested and confirmed to work.
-- Technical caching has been implemented and committed. Runtime verification of cache hits and misses remains pending.
+### 3.2 Analysis Efficiency
 
-4. Current Issues and Engineering Decisions
-
-A. MT5 Historical Timestamp Conversion
-
-Status: Design approved; implementation pending.
-
-The MT5 bridge ("mt5/TensoFxBridge.mq5", version 3.10) currently calculates the server UTC offset once during initialisation and reuses that offset for historical candles and live ticks.
-
-This is unsuitable for historical data spanning different server-time offsets.
-
-TemplerFX documentation describes server time as GMT+2 during standard time and GMT+3 during daylight saving time. However, dated broker announcements from 2026, including a November announcement showing GMT+3, create uncertainty about whether the broker follows the standard European daylight-saving schedule consistently.
-
-Therefore:
-
-- Do not assume the European DST calendar is automatically the broker's actual historical schedule.
-- Do not assume the current server offset applied to historical candles.
-- Do not bulk-shift existing D1 database timestamps.
-- Do not overwrite original market records before independent validation.
-
-4.1 Timestamp Engine Design
-
-Introduce an independent TensoFX Timestamp Engine responsible for resolving MT5 server timestamps into UTC.
-
-The conversion authority must be centralised rather than relying exclusively on the MT5 EA.
-
-4.2 Historical Offset Registry
-
-Maintain a versioned historical offset registry containing:
-
-- Broker/server identifier.
-- Period start and end.
-- Applicable UTC offset in seconds.
-- Evidence/source reference.
-- Confidence status.
-- Conversion-rule version.
-
-Possible offset values include:
-
-- UTC+2 = 7200 seconds.
-- UTC+3 = 10800 seconds.
-
-Important: These are possible offset values, not confirmation that either offset applies to a particular historical period. Each period must be supported by evidence.
-
-Confidence states:
-
-- VERIFIED
-- PROVISIONAL
-- UNKNOWN
-
-Unverified periods must not silently produce trusted UTC timestamps.
-
-4.3 Conversion Process
-
-For each historical candle:
-
-1. Receive the original MT5 server timestamp.
-
-2. Identify the applicable historical offset period.
-
-3. Resolve the offset using the historical registry.
-
-4. Calculate UTC using:
-   
-   "UTC = Server Timestamp - UTC Offset"
-
-5. Validate chronological order and timeframe consistency.
-
-6. Record the conversion method, offset and rule version.
-
-7. Accept validated records or quarantine unresolved records.
-
-4.4 Ambiguous and Invalid Timestamps
-
-The engine must detect:
-
-- Ambiguous timestamps during clock rollback.
-- Nonexistent local times during clock advancement.
-- Duplicate timestamps.
-- Chronological inconsistencies.
-- Missing candles and unexpected timeframe gaps.
-
-The engine must not silently guess an offset for ambiguous or unsupported periods.
-
-Where the correct UTC instant cannot be established, the record must be marked unresolved.
-
-4.5 Preserve Original Data
-
-The existing "market_candles" table and production records must remain untouched during initial implementation.
-
-Proposed additional audit storage should record:
-
-- Original server timestamp.
-- Candidate UTC timestamp.
-- Applied UTC offset.
-- Broker/server identifier.
-- Conversion-rule version.
-- Evidence reference.
-- Validation status.
-- Conversion confidence.
-
-Corrected candidate records must be compared against existing records before any production migration.
-
-4.6 Live and Historical Conversion
-
-Historical candles must use the historical offset registry.
-
-Live ticks must use a dynamically measured server-to-UTC relationship, with appropriate freshness checks.
-
-Recent candles should be cross-checked against live timing where possible.
-
-The startup-only offset must not remain the universal conversion method.
-
-4.7 Timestamp Engine Test Requirements
-
-Before production use, test:
-
-1. UTC+2 conversion.
-2. UTC+3 conversion.
-3. Daylight-saving forward transition.
-4. Daylight-saving backward transition.
-5. Ambiguous timestamps.
-6. Weekend gaps.
-7. Missing candles.
-8. Duplicate timestamps.
-9. Chronological consistency across M5, M15, H1, H4 and D1.
-10. Live tick conversion after a server offset change.
-
-B. Historical Data and Chart Navigation
-
-Progressive historical candle loading has been implemented and tested.
-
-Older candles load when navigating left, while preserving the user's chart position.
-
-Further verification and improvements should preserve this behaviour.
-
-C. Analysis Engine Efficiency
-
-Technical caching has been implemented in:
-
-"assets/core/multi-timeframe-analysis.js"
+File:
+`assets/core/multi-timeframe-analysis.js`
 
 Version: 1.1.0
 
-The coordinator caches technical analysis by symbol and timeframe, reusing results when candle data and relevant dependencies remain unchanged.
+Technical analysis caching has been implemented.
 
-Dynamic metadata such as freshness, market session and connection status is refreshed independently.
+The coordinator:
 
-Runtime verification is still pending.
+- Caches technical analysis by symbol and timeframe.
+- Reuses results when candle data and relevant dependencies remain unchanged.
+- Refreshes dynamic metadata independently.
+- Tracks cache entries, hits, misses and analysis run outcomes.
 
-5. Current Development Stage
+Runtime verification of cache hits and misses remains pending.
+
+### 3.3 MT5 Bridge
+
+File:
+`mt5/TensoFxBridge.mq5`
+
+Current version: 3.10
+
+The bridge remains unchanged.
+
+It currently calculates the server UTC offset during initialisation and reuses that offset for historical candles and live ticks.
+
+This is a known historical timestamp limitation.
+
+No bridge upgrade has been performed as part of the current timestamp-engine work.
+
+---
+
+## 4. Timestamp Engine — Current Implementation
+
+Status: Independent resolver, chronology validator, diagnostic validator and diagnostic endpoint implemented and committed.
+
+The timestamp engine is being developed separately from the production candle pipeline.
+
+Its purpose is to resolve original MT5 server timestamps into reliable UTC timestamps using evidence-backed historical offset information.
+
+No unverified offset may silently become a trusted conversion.
+
+### 4.1 Historical Offset Evidence
+
+TemplerFX documentation describes:
+
+- UTC+2 during standard time.
+- UTC+3 during daylight saving time.
+
+However, dated broker announcements from 2026, including a November announcement showing GMT+3, create uncertainty about whether the broker follows the standard European daylight-saving schedule consistently.
+
+The historical CSV structural audit also does not establish the actual historical offset schedule.
+
+Therefore:
+
+- Do not assume the European DST calendar is the broker's actual schedule.
+- Do not assume the current offset applies to historical candles.
+- Do not populate VERIFIED registry periods without adequate evidence.
+- Do not bulk-shift production candle timestamps.
+- Preserve original server timestamps for auditing.
+
+Evidence documents:
+
+- `timestamp/evidence/templerfx-server-1-offset-evidence.md`
+- `timestamp/evidence/history-csv-structural-audit.md`
+- `timestamp/evidence/bridge-v3.10-source-audit.md`
+
+Historical offset verification remains pending.
+
+### 4.2 Database Audit Storage
+
+Status: Initial database setup and UTC-based registry migration completed.
+
+Database:
+`tensofx_market`
+
+Migrations:
+
+- `migrations/0002_timestamp_engine_audit.sql`
+- `migrations/0003_utc_based_offset_registry.sql`
+
+Tables:
+
+- `timestamp_offset_registry`
+- `timestamp_conversion_audit`
+
+The registry uses UTC-based effective period boundaries.
+
+The audit table preserves conversion observations separately from production market data.
+
+Indexes include:
+
+- `idx_timestamp_registry_period`
+- `idx_timestamp_registry_confidence`
+- `idx_timestamp_audit_series`
+- `idx_timestamp_audit_candidate`
+- `idx_timestamp_audit_status`
+- `idx_timestamp_audit_batch`
+
+Verification confirmed the tables and indexes.
+
+The registry has no VERIFIED historical offset periods.
+
+No production market candles have been shifted or modified.
+
+The diagnostic endpoint has not yet been deployed, so live diagnostic collection has not started.
+
+### 4.3 Independent Timestamp Resolver
+
+File:
+`timestamp/timestamp-resolver.js`
+
+Version: 1.1.0
+
+Status: Implemented.
+
+The resolver:
+
+- Accepts original MT5 server timestamps.
+- Matches timestamps against the historical offset registry.
+- Uses UTC-based effective period boundaries.
+- Produces candidate UTC timestamps.
+- Preserves the original server timestamp.
+- Rejects ambiguous or unsupported registry matches.
+- Does not assume a broker offset or DST calendar.
+- Requires VERIFIED entries to contain a rule version and evidence reference.
+
+Only one unambiguous VERIFIED registry match can be accepted.
+
+Unresolved records remain unresolved rather than receiving guessed timestamps.
+
+The resolver performs no database reads or writes and does not modify production candles.
+
+Test file:
+`timestamp/timestamp-resolver.test.js`
+
+### 4.4 Chronology and Timeframe Validator
+
+File:
+`timestamp/chronology-validator.js`
+
+Version: 1.2.0
+
+Status: Implemented.
+
+Supported timeframes:
+
+- M5
+- M15
+- H1
+- H4
+- D1
+
+The validator checks:
+
+- Invalid timestamps.
+- Duplicate timestamps.
+- Out-of-order candles.
+- Unexpected timeframe intervals.
+- Missing intervals and gaps.
+- Short intervals.
+- Offset-adjusted chronology.
+
+Offset-adjusted chronology requires complete accepted VERIFIED resolver provenance.
+
+The resolver's candidate UTC timestamp must match the candle timestamp being validated.
+
+Unverified offset observations cannot influence interval calculations.
+
+Test file:
+`timestamp/chronology-validator.test.js`
+
+### 4.5 Diagnostic Payload Validator
+
+File:
+`timestamp/diagnostic-payload-validator.js`
+
+Version: 1.0.0
+
+Status: Implemented.
+
+The validator checks diagnostic observations before persistence.
+
+It validates:
+
+- Broker/server identifier.
+- Symbol and supported timeframe.
+- Original server timestamp.
+- Candidate UTC timestamp.
+- Applied offset.
+- Offset measurement time.
+- Timestamp source.
+- Conversion-rule version.
+- Source payload size.
+- Diagnostic batch size.
+
+It performs no database writes and makes no timestamp conversion assumptions.
+
+Unverified observations remain diagnostic only.
+
+Test file:
+`timestamp/diagnostic-payload-validator.test.js`
+
+### 4.6 Diagnostic Collection Endpoint
+
+File:
+`timestamp/diagnostic-endpoint.js`
+
+Version: 1.1.0
+
+Status: Implemented and committed; live deployment pending.
+
+Endpoint:
+
+`POST /api/timestamp-diagnostics`
+
+Security:
+
+- Uses existing `TENSOFX_API_KEY` Bearer authentication.
+- Validates incoming payloads.
+- Enforces request-size limits.
+- Rejects malformed JSON.
+- Uses the existing `MARKET_DB` binding.
+
+Persistence:
+
+- Writes only to `timestamp_conversion_audit`.
+- Uses D1 batch persistence.
+- Preserves original server timestamps.
+- Stores candidate timestamps and conversion observations.
+- Uses `UNKNOWN` confidence and `PENDING` validation status for incoming diagnostic observations.
+- Does not automatically create historical registry entries.
+
+The endpoint does not write to:
+
+- `market_candles`
+- `market_latest_prices`
+- `timestamp_offset_registry`
+
+Test file:
+`timestamp/diagnostic-endpoint.test.js`
+
+### 4.7 Worker Routing Integration
+
+File:
+`timestamp/worker-entry.js`
+
+Version: 1.0.1
+
+Status: Committed.
+
+The entry point:
+
+- Routes `/api/timestamp-diagnostics` requests to the isolated diagnostic handler.
+- Handles browser OPTIONS preflight requests.
+- Forwards all other requests to the original `worker.js`.
+
+This preserves existing Worker routes.
+
+File:
+`wrangler.jsonc`
+
+The configured main entry point is now:
+
+`./timestamp/worker-entry.js`
+
+Existing asset, KV and D1 bindings are preserved.
+
+Important: The routing and configuration changes are committed, but the updated Worker has not yet been deployed or tested live.
+
+---
+
+## 5. Timestamp Engine Automated Verification
+
+Workflow:
+
+`.github/workflows/timestamp-tests.yml`
+
+Runtime:
+Node.js 22
+
+Test command:
+
+`node --test timestamp/*.test.js`
+
+The workflow runs automatically for relevant timestamp code changes on `main` and pull requests.
+
+Latest verified workflow:
+
+- Run number: 22
+- Run ID: `50467834080`
+- Commit: `6bb2735683401fc25e5983fcf44c4b74e7cdeeb4`
+- Result: SUCCESS
+
+The workflow completed its checkout, Node.js setup and timestamp test steps successfully.
+
+The test suite covers the independent timestamp modules.
+
+This CI result does not prove that the Cloudflare Worker has been deployed or that the live endpoint works.
+
+---
+
+## 6. Current Development Stage
 
 Stage: Historical Data Integrity and Multi-Timeframe Intelligence.
 
-The current focus is protecting the accuracy of historical market data while improving analysis efficiency.
+The timestamp engine's independent components and diagnostic collection code have been implemented.
 
-The timestamp conversion issue is a design and implementation priority. No production timestamp correction has been performed.
+The immediate focus is now:
 
-6. Immediate Next Tasks
+1. Keep production market data protected.
+2. Deploy the diagnostic endpoint only after deployment approval.
+3. Test the live diagnostic route and authentication.
+4. Verify safe D1 audit persistence.
+5. Collect real MT5 timestamp observations.
+6. Establish reliable historical broker offset periods.
+7. Validate candidate UTC conversions independently.
 
-Priority 1 — Timestamp Engine
+No production timestamp correction has been performed.
 
-1. Establish reliable historical TemplerFX server offsets using dated evidence.
-2. Resolve the discrepancy between the documented GMT+2/GMT+3 arrangement and dated broker announcements.
-3. Inspect the current D1 schema and design separate timestamp audit storage.
-4. Implement the timestamp resolver independently of the production candle pipeline.
-5. Prepare automated conversion and transition test cases.
-6. Validate candidate conversions against MT5 source data.
-7. Upgrade the bridge only after the conversion method is established.
-8. Perform a controlled database migration only after validation and explicit approval.
+---
 
-Priority 2 — Analysis Efficiency Verification
+## 7. Immediate Next Tasks
 
-Complete the pending runtime test for technical caching.
+### Priority 1 — Diagnostic Endpoint Deployment and Verification
 
-Verify that repeated analysis on unchanged candle data produces cache hits and that changed data or dependencies correctly trigger recalculation.
+1. Review the final Worker entry point and configuration.
+2. Confirm the deployment target and existing bindings.
+3. Obtain explicit approval before deploying.
+4. Deploy the updated Worker.
+5. Verify the existing health and market-data routes remain functional.
+6. Test diagnostic OPTIONS preflight handling.
+7. Test authentication and invalid payload rejection.
+8. Submit a controlled diagnostic observation.
+9. Verify that the observation is stored only in `timestamp_conversion_audit`.
+10. Confirm that production market candles remain unchanged.
 
-Priority 3 — Continued Intelligence Development
+### Priority 2 — Historical Broker Offset Verification
 
-Continue improving independent strategy analysis, multi-timeframe interpretation and evidence-based opportunity evaluation.
+1. Collect original MT5 server timestamps and measured UTC offsets.
+2. Preserve measurement timestamps and source information.
+3. Compare observations against dated broker evidence.
+4. Establish historical UTC offset periods only when evidence is sufficient.
+5. Keep unsupported periods UNKNOWN.
+6. Do not infer historical offsets from current observations alone.
 
-7. Future Development
+### Priority 3 — Timestamp Engine Integration
+
+1. Validate resolver output against actual diagnostic observations.
+2. Validate chronology across M5, M15, H1, H4 and D1.
+3. Test offset transitions and ambiguous timestamps.
+4. Compare candidate conversions against original MT5 data.
+5. Upgrade the MT5 bridge only after the conversion method is established.
+6. Prepare a controlled migration plan.
+7. Require explicit approval before any production timestamp migration.
+
+### Priority 4 — Analysis Efficiency Verification
+
+Complete runtime testing of technical caching.
+
+Verify that:
+
+- Repeated analysis on unchanged candle data produces cache hits.
+- Changed candle data triggers recalculation.
+- Changed dependencies trigger recalculation.
+- Dynamic metadata continues to refresh.
+
+### Priority 5 — Continued Intelligence Development
+
+Continue improving:
+
+- Independent strategy analysis.
+- Multi-timeframe interpretation.
+- Central opportunity evaluation.
+- Entry, stop-loss and take-profit proposals.
+- Deterministic risk management.
+- Paper trading and performance evaluation.
+
+---
+
+## 8. Future Development
 
 - Complete and validate independent trading strategies.
 - Central opportunity evaluation.
@@ -242,9 +490,13 @@ Continue improving independent strategy analysis, multi-timeframe interpretation
 
 These are future objectives, not claims of completed functionality.
 
-8. Development Rules
+No real-money execution is authorised.
 
-1. Read this document at the beginning of every new TensoFx development session.
+---
+
+## 9. Development Rules
+
+1. Read this document at the beginning of every new TensoFX development session.
 2. Fetch the latest source from GitHub before proposing changes.
 3. Work on one file at a time.
 4. Provide complete, copy-ready replacement files.
@@ -253,40 +505,11 @@ These are future objectives, not claims of completed functionality.
 7. Verify each committed change before proceeding.
 8. Preserve working functionality, databases and existing records.
 9. Never claim deployment, compilation or runtime success without verification.
-10. Keep the implementation lightweight and avoid paid development services.
+10. Keep implementation lightweight and avoid paid development services.
 11. Never promote unverified timestamp conversions into production data.
 12. Keep original server timestamps available for auditing and future correction.
+13. Obtain explicit approval before production data migrations or real-money execution changes.
 
-Project principle: Build carefully, verify every change and protect the integrity of the trading system.
-4.5.1 Timestamp Audit Database — Initial Setup Complete
+Project principle:
 
-Status: Database schema created and verified in Cloudflare D1.
-
-Database: tensofx_market
-Migration: migrations/0002_timestamp_engine_audit.sql
-
-Created tables:
-- timestamp_offset_registry
-- timestamp_conversion_audit
-
-Created indexes:
-- idx_timestamp_registry_period
-- idx_timestamp_registry_confidence
-- idx_timestamp_audit_series
-- idx_timestamp_audit_candidate
-- idx_timestamp_audit_status
-- idx_timestamp_audit_batch
-
-Verification:
-- Both tables confirmed in sqlite_master.
-- All six requested indexes confirmed.
-- Primary-key auto-indexes confirmed.
-- Offset registry entries: 0.
-- Timestamp audit records: 0.
-
-No historical offset assumptions have been inserted.
-No production market candles have been modified.
-No existing timestamps have been shifted.
-
-This completes the initial audit-storage database setup only.
-The resolver, evidence-backed offset registry population, validation tests and controlled migration remain pending.
+**Build carefully, verify every change and protect the integrity of the trading system.**
