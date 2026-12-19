@@ -258,3 +258,35 @@ These are future objectives, not claims of completed functionality.
 12. Keep original server timestamps available for auditing and future correction.
 
 Project principle: Build carefully, verify every change and protect the integrity of the trading system.
+4.5.1 Timestamp Audit Database — Initial Setup Complete
+
+Status: Database schema created and verified in Cloudflare D1.
+
+Database: tensofx_market
+Migration: migrations/0002_timestamp_engine_audit.sql
+
+Created tables:
+- timestamp_offset_registry
+- timestamp_conversion_audit
+
+Created indexes:
+- idx_timestamp_registry_period
+- idx_timestamp_registry_confidence
+- idx_timestamp_audit_series
+- idx_timestamp_audit_candidate
+- idx_timestamp_audit_status
+- idx_timestamp_audit_batch
+
+Verification:
+- Both tables confirmed in sqlite_master.
+- All six requested indexes confirmed.
+- Primary-key auto-indexes confirmed.
+- Offset registry entries: 0.
+- Timestamp audit records: 0.
+
+No historical offset assumptions have been inserted.
+No production market candles have been modified.
+No existing timestamps have been shifted.
+
+This completes the initial audit-storage database setup only.
+The resolver, evidence-backed offset registry population, validation tests and controlled migration remain pending.
