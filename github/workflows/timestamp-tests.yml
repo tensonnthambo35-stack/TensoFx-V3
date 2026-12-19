@@ -1,0 +1,41 @@
+
+name: TensoFX Timestamp Resolver Tests
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "timestamp/**"
+      - ".github/workflows/timestamp-tests.yml"
+      - "package.json"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "timestamp/**"
+      - ".github/workflows/timestamp-tests.yml"
+      - "package.json"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  timestamp-resolver-tests:
+    name: Run Timestamp Resolver Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run timestamp resolver tests
+        run: node --test timestamp/timestamp-resolver.test.js
