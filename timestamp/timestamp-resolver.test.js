@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { resolveTimestamp } from "./timestamp-resolver.js";
 
 const BROKER = "TemplerFX-MT5";
-
 const UTC_TIME = 1800000000;
 
 function makeRegistryEntry(overrides = {}) {
@@ -50,10 +49,7 @@ test("does not accept a PROVISIONAL registry entry", () => {
 
   assert.equal(result.status, "PROVISIONAL");
   assert.equal(result.accepted, false);
-  assert.equal(
-    result.reason,
-    "REGISTRY_EVIDENCE_NOT_VERIFIED"
-  );
+  assert.equal(result.reason, "REGISTRY_EVIDENCE_NOT_VERIFIED");
 });
 
 test("does not accept an UNKNOWN registry entry", () => {
@@ -67,10 +63,63 @@ test("does not accept an UNKNOWN registry entry", () => {
 
   assert.equal(result.status, "UNRESOLVED");
   assert.equal(result.accepted, false);
-  assert.equal(
-    result.reason,
-    "REGISTRY_CONFIDENCE_UNKNOWN"
-  );
+  assert.equal(result.reason, "REGISTRY_CONFIDENCE_UNKNOWN");
+});
+
+test("rejects a VERIFIED entry without a rule version", () => {
+  const result = resolveTimestamp({
+    originalServerTime: UTC_TIME + 10800,
+    brokerServerId: BROKER,
+    registryEntries: [
+      makeRegistryEntry({ rule_version: null })
+    ]
+  });
+
+  assert.equal(result.status, "UNRESOLVED");
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, "INVALID_REGISTRY_ENTRY");
+});
+
+test("rejects a VERIFIED entry with a blank rule version", () => {
+  const result = resolveTimestamp({
+    originalServerTime: UTC_TIME + 10800,
+    brokerServerId: BROKER,
+    registryEntries: [
+      makeRegistryEntry({ rule_version: "   " })
+    ]
+  });
+
+  assert.equal(result.status, "UNRESOLVED");
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, "INVALID_REGISTRY_ENTRY");
+});
+
+test("rejects a VERIFIED entry without an evidence reference", () => {
+  const result = resolveTimestamp({
+    originalServerTime: UTC_TIME + 10800,
+    brokerServerId: BROKER,
+    registryEntries: [
+      makeRegistryEntry({ evidence_reference: null })
+    ]
+  });
+
+  assert.equal(result.status, "UNRESOLVED");
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, "INVALID_REGISTRY_ENTRY");
+});
+
+test("rejects a VERIFIED entry with a blank evidence reference", () => {
+  const result = resolveTimestamp({
+    originalServerTime: UTC_TIME + 10800,
+    brokerServerId: BROKER,
+    registryEntries: [
+      makeRegistryEntry({ evidence_reference: "   " })
+    ]
+  });
+
+  assert.equal(result.status, "UNRESOLVED");
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, "INVALID_REGISTRY_ENTRY");
 });
 
 test("rejects an invalid original timestamp", () => {
@@ -81,10 +130,7 @@ test("rejects an invalid original timestamp", () => {
   });
 
   assert.equal(result.status, "UNRESOLVED");
-  assert.equal(
-    result.reason,
-    "INVALID_ORIGINAL_SERVER_TIMESTAMP"
-  );
+  assert.equal(result.reason, "INVALID_ORIGINAL_SERVER_TIMESTAMP");
 });
 
 test("rejects a missing broker server ID", () => {
@@ -117,10 +163,7 @@ test("returns unresolved when no registry exists for the broker", () => {
   });
 
   assert.equal(result.status, "UNRESOLVED");
-  assert.equal(
-    result.reason,
-    "NO_REGISTRY_ENTRIES_FOR_BROKER"
-  );
+  assert.equal(result.reason, "NO_REGISTRY_ENTRIES_FOR_BROKER");
 });
 
 test("does not use an entry belonging to another broker", () => {
@@ -135,10 +178,7 @@ test("does not use an entry belonging to another broker", () => {
   });
 
   assert.equal(result.status, "UNRESOLVED");
-  assert.equal(
-    result.reason,
-    "NO_REGISTRY_ENTRIES_FOR_BROKER"
-  );
+  assert.equal(result.reason, "NO_REGISTRY_ENTRIES_FOR_BROKER");
 });
 
 test("returns unresolved when the timestamp falls outside all UTC periods", () => {
