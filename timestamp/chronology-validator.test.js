@@ -148,7 +148,7 @@ test("requires review for an unexplained short interval", () => {
   assert.equal(result.accepted, false);
 });
 
-test("accounts for a verified UTC+2 to UTC+3 offset transition", () => {
+test("rejects duplicate UTC instants even when server offsets differ", () => {
   const result = validateChronology({
     timeframe: "H1",
     bars: [
@@ -164,6 +164,11 @@ test("accounts for a verified UTC+2 to UTC+3 offset transition", () => {
   });
 
   assert.equal(result.status, "REJECTED");
+  assert.ok(
+    result.issues.some(issue =>
+      issue.type === "DUPLICATE_TIMESTAMP"
+    )
+  );
 });
 
 test("accepts the expected UTC interval across a UTC+2 to UTC+3 transition", () => {
@@ -175,7 +180,7 @@ test("accepts the expected UTC interval across a UTC+2 to UTC+3 transition", () 
         applied_offset_seconds: 7200
       },
       {
-        time: 110400,
+        time: 110800,
         applied_offset_seconds: 10800
       }
     ]
