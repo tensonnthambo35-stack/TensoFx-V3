@@ -3,7 +3,7 @@
  * TensoFX V3
  * Independent Chronology and Timeframe Validator
  *
- * Version: 1.1.0
+ * Version: 1.2.0
  *
  * Purpose:
  * Validate chronological consistency of UTC candle timestamps.
@@ -13,6 +13,7 @@
  * - No production candle modifications.
  * - No assumed broker offsets.
  * - DST adjustments require verified resolver provenance.
+ * - Resolver timestamps must match the candle's own timestamp.
  * - Unverified offsets cannot influence interval calculations.
  */
 
@@ -129,6 +130,9 @@ function validateOffsetProvenance(resolution, timestamp) {
  * Optional:
  * - timestamp_resolution: complete result from resolveTimestamp()
  *
+ * If timestamp_resolution is supplied, its candidate UTC timestamp
+ * must exactly match the candle's own supplied timestamp.
+ *
  * Legacy applied_offset_seconds and offset_seconds fields are
  * deliberately not accepted as proof of a verified offset.
  */
@@ -173,18 +177,15 @@ export function validateChronology({
 
     const resolution = bar.timestamp_resolution;
 
-    const timestamp =
-      resolution &&
-      typeof resolution === "object" &&
-      !Array.isArray(resolution)
-        ? resolution.candidate_utc_time
-        : bar.candidate_utc_time ?? bar.time;
+    // The candle's own timestamp is the independent reference.
+    const suppliedTimestamp =
+      bar.candidate_utc_time ?? bar.time;
 
-    if (!validTimestamp(timestamp)) {
+    if (!validTimestamp(suppliedTimestamp)) {
       issues.push({
         type: "INVALID_TIMESTAMP",
         index,
-        reason: "INVALID_UTC_TIMESTAMP"
+        reason: "INVALID_OR_MISSING_CANDLE_UTC_TIMESTAMP"
       });
 
       continue;
@@ -210,7 +211,7 @@ export function validateChronology({
     if (resolution !== undefined) {
       provenance = validateOffsetProvenance(
         resolution,
-        timestamp
+        suppliedTimestamp
       );
 
       if (!provenance.valid) {
@@ -228,7 +229,7 @@ export function validateChronology({
 
     normalizedBars.push({
       index,
-      timestamp,
+      timestamp: suppliedTimestamp,
       offset,
       provenance
     });
