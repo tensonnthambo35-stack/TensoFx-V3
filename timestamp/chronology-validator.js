@@ -3,18 +3,17 @@
  * TensoFX V3
  * Independent Chronology and Timeframe Validator
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  *
  * Purpose:
- * Validate the chronological consistency of resolved UTC candle
- * timestamps without modifying source data or production records.
+ * Validate chronological consistency of UTC candle timestamps.
  *
  * SAFETY:
- * - Does not read or write databases.
- * - Does not modify original server timestamps.
- * - Does not assume UTC alignment to timeframe boundaries.
- * - Does not treat every gap as corrupt data.
- * - Uses verified per-candle offsets when supplied.
+ * - No database reads or writes.
+ * - No production candle modifications.
+ * - No assumed broker offsets.
+ * - DST adjustments require verified resolver provenance.
+ * - Unverified offsets cannot influence interval calculations.
  */
 
 const TIMEFRAME_SECONDS = Object.freeze({
@@ -52,25 +51,86 @@ function validOffset(value) {
 }
 
 /**
- * Validate an ordered sequence of resolved candle timestamps.
+ * Only a complete, accepted VERIFIED resolver result
+ * can authorize offset-adjusted chronology calculations.
+ */
+function validateOffsetProvenance(resolution, timestamp) {
+  if (
+    !resolution ||
+    typeof resolution !== "object" ||
+    Array.isArray(resolution)
+  ) {
+    return {
+      valid: false,
+      reason: "INVALID_RESOLUTION_OBJECT"
+    };
+  }
+
+  if (
+    resolution.status !== "RESOLVED" ||
+    resolution.accepted !== true ||
+    resolution.confidence !== "VERIFIED"
+  ) {
+    return {
+      valid: false,
+      reason: "RESOLUTION_NOT_VERIFIED"
+    };
+  }
+
+  if (
+    !validTimestamp(resolution.candidate_utc_time) ||
+    resolution.candidate_utc_time !== timestamp
+  ) {
+    return {
+      valid: false,
+      reason: "RESOLVED_TIMESTAMP_MISMATCH"
+    };
+  }
+
+  if (!validOffset(resolution.applied_offset_seconds)) {
+    return {
+      valid: false,
+      reason: "INVALID_VERIFIED_OFFSET"
+    };
+  }
+
+  if (
+    typeof resolution.registry_id !== "string" ||
+    resolution.registry_id.trim() === "" ||
+    typeof resolution.broker_server_id !== "string" ||
+    resolution.broker_server_id.trim() === "" ||
+    typeof resolution.rule_version !== "string" ||
+    resolution.rule_version.trim() === "" ||
+    typeof resolution.evidence_reference !== "string" ||
+    resolution.evidence_reference.trim() === ""
+  ) {
+    return {
+      valid: false,
+      reason: "INCOMPLETE_RESOLUTION_PROVENANCE"
+    };
+  }
+
+  return {
+    valid: true,
+    offset: resolution.applied_offset_seconds,
+    registry_id: resolution.registry_id,
+    broker_server_id: resolution.broker_server_id,
+    rule_version: resolution.rule_version,
+    evidence_reference: resolution.evidence_reference
+  };
+}
+
+/**
+ * Validate an ordered sequence of UTC candle timestamps.
  *
- * @param {Object} input
- * @param {string} input.timeframe
- *   M5, M15, H1, H4 or D1.
- *
- * @param {Array<Object>} input.bars
- *   Candles in their original supplied order.
- *
- * Each candle must contain:
- *   time OR candidate_utc_time
+ * Each bar must contain:
+ * - time OR candidate_utc_time
  *
  * Optional:
- *   applied_offset_seconds
+ * - timestamp_resolution: complete result from resolveTimestamp()
  *
- * Offsets should only be supplied when established by the
- * timestamp resolver using the historical registry.
- *
- * @returns {Object}
+ * Legacy applied_offset_seconds and offset_seconds fields are
+ * deliberately not accepted as proof of a verified offset.
  */
 export function validateChronology({
   timeframe,
@@ -91,14 +151,13 @@ export function validateChronology({
 
   const timeframeSeconds = TIMEFRAME_SECONDS[timeframe];
   const issues = [];
+  const normalizedBars = [];
 
   let gapCount = 0;
   let estimatedMissingIntervals = 0;
   let reviewRequired = false;
 
-  const normalizedBars = [];
-
-  // Validate every timestamp before checking intervals.
+  // Validate every candle before checking intervals.
   for (let index = 0; index < bars.length; index++) {
     const bar = bars[index];
 
@@ -112,8 +171,14 @@ export function validateChronology({
       continue;
     }
 
+    const resolution = bar.timestamp_resolution;
+
     const timestamp =
-      bar.candidate_utc_time ?? bar.time;
+      resolution &&
+      typeof resolution === "object" &&
+      !Array.isArray(resolution)
+        ? resolution.candidate_utc_time
+        : bar.candidate_utc_time ?? bar.time;
 
     if (!validTimestamp(timestamp)) {
       issues.push({
@@ -125,25 +190,47 @@ export function validateChronology({
       continue;
     }
 
-    const offset =
-      bar.applied_offset_seconds ??
-      bar.offset_seconds ??
-      null;
+    const legacyOffsetSupplied =
+      bar.applied_offset_seconds !== undefined ||
+      bar.offset_seconds !== undefined;
 
-    if (offset !== null && !validOffset(offset)) {
+    if (legacyOffsetSupplied && resolution === undefined) {
       issues.push({
-        type: "INVALID_OFFSET",
+        type: "INVALID_OFFSET_PROVENANCE",
         index,
-        reason: "INVALID_APPLIED_OFFSET"
+        reason: "OFFSET_REQUIRES_VERIFIED_RESOLVER_RESULT"
       });
 
       continue;
     }
 
+    let offset = null;
+    let provenance = null;
+
+    if (resolution !== undefined) {
+      provenance = validateOffsetProvenance(
+        resolution,
+        timestamp
+      );
+
+      if (!provenance.valid) {
+        issues.push({
+          type: "INVALID_OFFSET_PROVENANCE",
+          index,
+          reason: provenance.reason
+        });
+
+        continue;
+      }
+
+      offset = provenance.offset;
+    }
+
     normalizedBars.push({
       index,
       timestamp,
-      offset
+      offset,
+      provenance
     });
   }
 
@@ -155,7 +242,7 @@ export function validateChronology({
     });
   }
 
-  // Check intervals in the original supplied order.
+  // Validate intervals without sorting the original sequence.
   for (let i = 1; i < normalizedBars.length; i++) {
     const previous = normalizedBars[i - 1];
     const current = normalizedBars[i];
@@ -184,20 +271,6 @@ export function validateChronology({
       continue;
     }
 
-    /*
-     * When both offsets are known, account for a verified
-     * server offset change between adjacent candle opens.
-     *
-     * Expected UTC interval:
-     * timeframe + previous offset - current offset
-     *
-     * Example:
-     * UTC+2 to UTC+3:
-     * expected interval = timeframe - 3600 seconds.
-     *
-     * This does not assume that a transition occurred.
-     * Both offsets must be supplied by the trusted resolver.
-     */
     let expectedInterval = timeframeSeconds;
 
     const offsetsAvailable =
@@ -267,7 +340,7 @@ export function validateChronology({
     issue.type === "OUT_OF_ORDER" ||
     issue.type === "INVALID_TIMESTAMP" ||
     issue.type === "INVALID_BAR" ||
-    issue.type === "INVALID_OFFSET" ||
+    issue.type === "INVALID_OFFSET_PROVENANCE" ||
     issue.type === "INVALID_EXPECTED_INTERVAL"
   );
 
