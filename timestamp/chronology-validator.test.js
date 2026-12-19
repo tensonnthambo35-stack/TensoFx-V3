@@ -3,6 +3,34 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { validateChronology } from "./chronology-validator.js";
+import { resolveTimestamp } from "./timestamp-resolver.js";
+
+const BROKER = "TemplerFX-MT5";
+
+function makeResolvedBar(candidateUtc, offsetSeconds, registryId) {
+  const result = resolveTimestamp({
+    originalServerTime: candidateUtc + offsetSeconds,
+    brokerServerId: BROKER,
+    registryEntries: [{
+      registry_id: registryId,
+      broker_server_id: BROKER,
+      effective_utc_from: candidateUtc - 86400,
+      effective_utc_to: candidateUtc + 86400,
+      utc_offset_seconds: offsetSeconds,
+      confidence: "VERIFIED",
+      rule_version: "timestamp-engine-v1",
+      evidence_reference: `test-evidence-${registryId}`
+    }]
+  });
+
+  assert.equal(result.status, "RESOLVED");
+  assert.equal(result.accepted, true);
+
+  return {
+    time: candidateUtc,
+    timestamp_resolution: result
+  };
+}
 
 test("accepts a valid M5 sequence", () => {
   const result = validateChronology({
@@ -148,18 +176,12 @@ test("requires review for an unexplained short interval", () => {
   assert.equal(result.accepted, false);
 });
 
-test("rejects duplicate UTC instants even when server offsets differ", () => {
+test("rejects duplicate UTC instants even when verified server offsets differ", () => {
   const result = validateChronology({
     timeframe: "H1",
     bars: [
-      {
-        time: 100000,
-        applied_offset_seconds: 7200
-      },
-      {
-        time: 100000,
-        applied_offset_seconds: 10800
-      }
+      makeResolvedBar(100000, 7200, "registry-plus-two"),
+      makeResolvedBar(100000, 10800, "registry-plus-three")
     ]
   });
 
@@ -171,35 +193,59 @@ test("rejects duplicate UTC instants even when server offsets differ", () => {
   );
 });
 
-test("accepts the expected UTC interval across a UTC+2 to UTC+3 transition", () => {
+test("accepts the expected UTC interval across a verified UTC+2 to UTC+3 transition", () => {
   const result = validateChronology({
     timeframe: "H4",
     bars: [
-      {
-        time: 100000,
-        applied_offset_seconds: 7200
-      },
-      {
-        time: 110800,
-        applied_offset_seconds: 10800
-      }
+      makeResolvedBar(100000, 7200, "registry-before-transition"),
+      makeResolvedBar(110800, 10800, "registry-after-transition")
     ]
   });
 
   assert.equal(result.status, "VALID");
 });
 
-test("rejects an invalid applied offset", () => {
+test("rejects a verified resolution with an invalid applied offset", () => {
+  const first = makeResolvedBar(
+    100000,
+    7200,
+    "registry-invalid-offset"
+  );
+
+  const second = makeResolvedBar(
+    100300,
+    7200,
+    "registry-invalid-offset-2"
+  );
+
+  first.timestamp_resolution.applied_offset_seconds = 7250;
+  second.timestamp_resolution.applied_offset_seconds = 7250;
+
+  const result = validateChronology({
+    timeframe: "M5",
+    bars: [first, second]
+  });
+
+  assert.equal(result.status, "REJECTED");
+  assert.ok(
+    result.issues.some(issue =>
+      issue.type === "INVALID_OFFSET_PROVENANCE" &&
+      issue.reason === "INVALID_VERIFIED_OFFSET"
+    )
+  );
+});
+
+test("rejects an offset supplied without verified resolver provenance", () => {
   const result = validateChronology({
     timeframe: "M5",
     bars: [
       {
         time: 100000,
-        applied_offset_seconds: 7250
+        applied_offset_seconds: 7200
       },
       {
         time: 100300,
-        applied_offset_seconds: 7250
+        applied_offset_seconds: 7200
       }
     ]
   });
@@ -207,7 +253,34 @@ test("rejects an invalid applied offset", () => {
   assert.equal(result.status, "REJECTED");
   assert.ok(
     result.issues.some(issue =>
-      issue.type === "INVALID_OFFSET"
+      issue.type === "INVALID_OFFSET_PROVENANCE" &&
+      issue.reason === "OFFSET_REQUIRES_VERIFIED_RESOLVER_RESULT"
+    )
+  );
+});
+
+test("rejects a resolver timestamp that differs from the candle timestamp", () => {
+  const bar = makeResolvedBar(
+    100000,
+    7200,
+    "registry-timestamp-mismatch"
+  );
+
+  bar.time = 100300;
+
+  const result = validateChronology({
+    timeframe: "M5",
+    bars: [
+      bar,
+      { time: 100600 }
+    ]
+  });
+
+  assert.equal(result.status, "REJECTED");
+  assert.ok(
+    result.issues.some(issue =>
+      issue.type === "INVALID_OFFSET_PROVENANCE" &&
+      issue.reason === "RESOLVED_TIMESTAMP_MISMATCH"
     )
   );
 });
